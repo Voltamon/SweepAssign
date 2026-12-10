@@ -35,6 +35,25 @@ function loadRoadNetwork(cfg) {
   return RoadNetwork.fromTilesAndBlocks(cfg.tilesZ17Dir, cfg.blocksDir);
 }
 
+function normalizeVercelRequestUrl(rawUrl) {
+  const url = new URL(rawUrl || "/", "http://localhost");
+  if (!url.searchParams.has("__path")) {
+    return rawUrl || "/";
+  }
+  const subPath = url.searchParams.get("__path") || "";
+  url.searchParams.delete("__path");
+
+  const trimmed = subPath.replace(/^\/+/, "");
+  const encodedPath = trimmed
+    ? trimmed
+        .split("/")
+        .map((seg) => encodeURIComponent(seg))
+        .join("/")
+    : "";
+  const qs = url.searchParams.toString();
+  return `/api/${encodedPath}${qs ? `?${qs}` : ""}`;
+}
+
 async function createRuntime() {
   const cfg = new DatabaseConfig();
   const pgFactory = new PgConnectionFactory();
@@ -95,6 +114,7 @@ function getHandler() {
 }
 
 export default async function handler(req, res) {
+  req.url = normalizeVercelRequestUrl(req.url);
   const requestHandler = await getHandler();
   return requestHandler(req, res);
 }

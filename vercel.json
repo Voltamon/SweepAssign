@@ -3,11 +3,15 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/[...route].js": {
+    "api/index.js": {
       "includeFiles": "database/routing/road_graph_snapshot.json"
     }
   },
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index?__path=$1"
+    },
     {
       "source": "/((?!api/|data/|assets/).*)",
       "destination": "/index.html"
