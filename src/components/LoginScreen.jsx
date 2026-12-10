@@ -24,7 +24,13 @@ function GoogleIcon() {
   );
 }
 
-export function LoginScreen({ apiAvailable, apiError, route, onLogin }) {
+export function LoginScreen({
+  apiAvailable,
+  apiError,
+  route,
+  pwaInstall = null,
+  onLogin,
+}) {
   const lockedUsername =
     route?.kind === "worker"
       ? route.workerCode
@@ -184,6 +190,24 @@ export function LoginScreen({ apiAvailable, apiError, route, onLogin }) {
             {submitting ? "Signing in…" : "Sign in"}
           </button>
         </form>
+
+        {pwaInstall?.canInstall && (
+          <div className="pwa-install-box">
+            <button
+              type="button"
+              className="secondary-btn full-width-btn"
+              onClick={pwaInstall.promptInstall}
+            >
+              Install Worker App
+            </button>
+            {pwaInstall.showIosHint && (
+              <p className="muted pwa-ios-hint">
+                In Safari, tap <strong>Share</strong> then{" "}
+                <strong>Add to Home Screen</strong>.
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

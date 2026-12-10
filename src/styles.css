@@ -1216,6 +1216,20 @@ h2 {
   background: rgba(168, 153, 132, 0.2);
 }
 
+.pwa-install-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(168, 153, 132, 0.16);
+}
+
+.pwa-ios-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
 .houses-section {
   margin-top: auto;
   padding-top: 8px;
@@ -1317,6 +1331,16 @@ h2 {
 
 .account-icon-btn.is-danger:hover {
   background: rgba(251, 73, 52, 0.28);
+  color: #fbf1c7;
+}
+
+.account-icon-btn.is-install {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.account-icon-btn.is-install:hover {
+  background: rgba(142, 192, 124, 0.26);
   color: #fbf1c7;
 }
 

@@ -115,6 +115,15 @@ function getHandler() {
 
 export default async function handler(req, res) {
   req.url = normalizeVercelRequestUrl(req.url);
-  const requestHandler = await getHandler();
-  return requestHandler(req, res);
+  try {
+    const requestHandler = await getHandler();
+    return await requestHandler(req, res);
+  } catch (err) {
+    const msg = err?.message || String(err);
+    const raw = Buffer.from(JSON.stringify({ error: msg }), "utf8");
+    res.statusCode = 500;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Content-Length", String(raw.length));
+    res.end(raw);
+  }
 }

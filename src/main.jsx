@@ -4,25 +4,12 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.jsx";
 import "./styles.css";
 
-if (typeof window !== "undefined") {
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker
-      .getRegistrations()
-      .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
-      .catch(() => {});
-  }
-  if ("caches" in window) {
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key.startsWith("bound-"))
-            .map((key) => caches.delete(key))
-        )
-      )
-      .catch(() => {});
-  }
+if (
+  typeof window !== "undefined" &&
+  "serviceWorker" in navigator &&
+  window.location.pathname.toLowerCase().startsWith("/worker")
+) {
+  navigator.serviceWorker.register("/sw.js", { scope: "/worker" }).catch(() => {});
 }
 
 class AppErrorBoundary extends Component {

@@ -7,13 +7,37 @@
       "includeFiles": "database/routing/road_graph_snapshot.json"
     }
   },
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/worker-manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
       "destination": "/api/index?__path=$1"
     },
     {
-      "source": "/((?!api/|data/|assets/).*)",
+      "source": "/((?!api/|data/|assets/|icons/|sw\\.js$|worker-manifest\\.webmanifest$).*)",
       "destination": "/index.html"
     }
   ]

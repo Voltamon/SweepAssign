@@ -11,6 +11,7 @@ import { useAssignments } from "./hooks/useAssignments.js";
 import { useAuth } from "./hooks/useAuth.js";
 import { useBuildingSelection } from "./hooks/useBuildingSelection.js";
 import { useMapData } from "./hooks/useMapData.js";
+import { useWorkerPwa } from "./hooks/usePwaInstall.js";
 import { useRoutePlanner } from "./hooks/useRoutePlanner.js";
 import { WORKER_VIEW_ROUTE_COLOR } from "./config/mapConfig.js";
 import { sortAssignmentsByRouteOrder } from "./services/assignmentService.js";
@@ -146,6 +147,9 @@ export function App() {
   } = useAssignments(user);
 
   const isWorker = user?.role === "worker";
+  const isWorkerRoute =
+    parsedRoute.kind === "worker" || parsedRoute.kind === "worker-index";
+  const pwaInstall = useWorkerPwa(isWorker || isWorkerRoute);
 
   const [colorMode, setColorMode] = useState("block");
   const [showBlocks, setShowBlocks] = useState(true);
@@ -457,6 +461,7 @@ export function App() {
         apiAvailable={authApiAvailable}
         apiError={authError}
         route={parsedRoute}
+        pwaInstall={isWorkerRoute ? pwaInstall : null}
         onLogin={handleRouteLogin}
       />
     );
@@ -508,6 +513,7 @@ export function App() {
           saving={saving}
           route={route}
           routeError={routeError}
+          pwaInstall={pwaInstall}
           onSaveOwnProgress={saveOwnProgress}
           onSelectHouseTag={handleSelectWorkerHouseTag}
           onOpenSettings={openProfilePage}

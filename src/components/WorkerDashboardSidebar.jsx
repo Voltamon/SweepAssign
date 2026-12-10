@@ -14,6 +14,7 @@ export function WorkerDashboardSidebar({
   saving = false,
   route,
   routeError,
+  pwaInstall = null,
   onSaveOwnProgress,
   onSelectHouseTag,
   onOpenSettings,
@@ -386,8 +387,16 @@ export function WorkerDashboardSidebar({
 
       {routeError && <p className="error-banner">{routeError}</p>}
 
+      {pwaInstall?.showIosHint && (
+        <p className="ok-banner pwa-ios-hint">
+          In Safari, tap <strong>Share</strong> then{" "}
+          <strong>Add to Home Screen</strong> to install.
+        </p>
+      )}
+
       <AccountBar
         user={user}
+        pwaInstall={pwaInstall}
         onOpenSettings={onOpenSettings}
         onLogout={onLogout}
       />
