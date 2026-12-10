@@ -1,0 +1,197 @@
+.glide-select-root {
+  position: relative;
+  display: inline-block;
+}
+
+.glide-select-root.is-full-width {
+  display: block;
+  width: 100%;
+}
+
+.glide-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 120px;
+  border: 1px solid rgba(168, 153, 132, 0.22);
+  background: var(--gs-surface, #3c3836);
+  color: var(--gs-text, #ebdbb2);
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.glide-select-trigger.is-full-width {
+  display: flex;
+  width: 100%;
+}
+
+.glide-select-trigger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gs-surface, #3c3836) 75%, var(--gs-highlight, #504945));
+  border-color: rgba(235, 219, 178, 0.28);
+}
+
+.glide-select-trigger.is-open:not(:disabled),
+.glide-select-trigger:focus-visible:not(:disabled) {
+  background: var(--gs-chip-tint, rgba(80, 73, 69, 0.42));
+  border-color: var(--gs-accent, #8ec07c);
+}
+
+.glide-select-trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.glide-select-trigger-content {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+
+.glide-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glide-select-value.is-placeholder {
+  opacity: 0.58;
+}
+
+.glide-select-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform var(--gs-pop-ms, 180ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glide-select-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.glide-select-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.glide-select-menu {
+  position: fixed;
+  z-index: 1200;
+  border-radius: var(--gs-radius, 10px);
+  background: var(--gs-surface, #3c3836);
+  color: var(--gs-text, #ebdbb2);
+  border: 1px solid rgba(168, 153, 132, 0.24);
+  box-shadow: 0 16px 38px rgba(29, 32, 33, 0.65);
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  transition:
+    opacity var(--gs-pop-ms, 180ms) cubic-bezier(0.22, 1, 0.36, 1),
+    transform var(--gs-pop-ms, 180ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glide-select-menu.is-visible {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.glide-select-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  max-height: 272px;
+  overflow-y: auto;
+}
+
+.glide-select-pill {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  right: 4px;
+  border-radius: var(--gs-inner-radius, 6px);
+  background: var(--gs-highlight, #504945);
+  pointer-events: none;
+  transition:
+    transform var(--gs-glide-ms, 220ms) cubic-bezier(0.22, 1, 0.36, 1),
+    height var(--gs-glide-ms, 220ms) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease;
+}
+
+.glide-select-option {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  border: none;
+  border-radius: var(--gs-inner-radius, 6px);
+  background: transparent;
+  color: var(--gs-text, #ebdbb2);
+  font-family: inherit;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.glide-select-option.is-selected {
+  font-weight: 600;
+}
+
+.glide-select-option:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.glide-select-option-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.glide-select-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glide-select-option-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.glide-select-tag {
+  font-size: 12.5px;
+  font-weight: 500;
+  opacity: 0.62;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.glide-select-check {
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

@@ -1,0 +1,26 @@
+{
+  "id": "/worker/np-w3",
+  "name": "Field Worker NP-W3",
+  "short_name": "NP-W3",
+  "description": "House waste collection assignments and route navigation",
+  "start_url": "/worker/np-w3",
+  "scope": "/worker/np-w3",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#09090b",
+  "theme_color": "#18181b",
+  "icons": [
+    {
+      "src": "/icons/worker-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/worker-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
