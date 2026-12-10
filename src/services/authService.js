@@ -45,10 +45,19 @@ export async function fetchWorkerAccounts(blockCode = null) {
   return data.accounts || [];
 }
 
-export async function updateWorkerAccount(userId, { isActive, password } = {}) {
+export function getGoogleLoginUrl({ redirectPath = "/", expectedUsername = null } = {}) {
+  const params = new URLSearchParams({ redirect: redirectPath || "/" });
+  if (expectedUsername) {
+    params.set("expected", expectedUsername);
+  }
+  return `/api/auth/google/start?${params.toString()}`;
+}
+
+export async function updateWorkerAccount(userId, { isActive, password, email } = {}) {
   const payload = {};
   if (isActive !== undefined) payload.isActive = isActive;
   if (password !== undefined) payload.password = password;
+  if (email !== undefined) payload.email = email;
   const data = await apiRequest(`/api/accounts/workers/${userId}`, {
     method: "PATCH",
     body: JSON.stringify(payload),

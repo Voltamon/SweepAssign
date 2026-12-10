@@ -1,4 +1,10 @@
-import { NotFoundError, ValidationError, createUser, createWorkerAccount } from "../models.js";
+import {
+  DomainError,
+  NotFoundError,
+  ValidationError,
+  createUser,
+  createWorkerAccount,
+} from "../models.js";
 
 export class SqliteUserRepository {
   constructor(connFactory) {
@@ -17,6 +23,8 @@ export class SqliteUserRepository {
       isActive: Boolean(row.is_active),
       contactNo: row.contact_no ?? "",
       avatarUrl: row.avatar_url ?? "",
+      email: row.email ?? "",
+      hasGoogle: Boolean(row.google_sub),
       createdAt: row.created_at,
     });
   }
@@ -37,6 +45,8 @@ export class SqliteUserRepository {
       completedCount: row.completed_count,
       contactNo: row.contact_no ?? "",
       avatarUrl: row.avatar_url ?? "",
+      email: row.email ?? "",
+      hasGoogle: Boolean(row.google_sub),
       createdAt: row.created_at,
     });
   }
@@ -67,6 +77,83 @@ export class SqliteUserRepository {
     });
   }
 
+  getAuthRowByGoogleSubOrEmail(googleSub, email) {
+    return this._connFactory.withConnection((conn) => {
+      if (googleSub) {
+        const bySub = conn
+          .prepare(
+            `
+            SELECT u.*, w.code AS worker_code, w.block_code AS block_code
+            FROM users u
+            LEFT JOIN workers w ON w.id = u.worker_id
+            WHERE u.google_sub = ?
+            `
+          )
+          .get(googleSub);
+        if (bySub) return { ...bySub };
+      }
+      if (email) {
+        const byEmail = conn
+          .prepare(
+            `
+            SELECT u.*, w.code AS worker_code, w.block_code AS block_code
+            FROM users u
+            LEFT JOIN workers w ON w.id = u.worker_id
+            WHERE LOWER(u.email) = LOWER(?)
+            `
+          )
+          .get(email);
+        if (byEmail) return { ...byEmail };
+      }
+      return null;
+    });
+  }
+
+  getSupervisorAuthRow() {
+    const query = `
+      SELECT u.*, NULL AS worker_code, NULL AS block_code
+      FROM users u
+      WHERE u.role = 'supervisor'
+      LIMIT 1
+    `;
+    return this._connFactory.withConnection((conn) => {
+      const row = conn.prepare(query).get();
+      return row ? { ...row } : null;
+    });
+  }
+
+  linkGoogleIdentity(userId, { googleSub = null, email = null, avatarUrl = null } = {}) {
+    this._connFactory.withTransaction((conn) => {
+      const updates = [];
+      const params = [];
+      if (googleSub) {
+        updates.push("google_sub = ?");
+        params.push(googleSub);
+      }
+      if (email) {
+        updates.push("email = ?");
+        params.push(email);
+      }
+      if (avatarUrl) {
+        updates.push("avatar_url = CASE WHEN avatar_url = '' THEN ? ELSE avatar_url END");
+        params.push(avatarUrl);
+      }
+      if (!updates.length) return;
+      params.push(userId);
+      try {
+        conn
+          .prepare(`UPDATE users SET ${updates.join(", ")} WHERE id = ?`)
+          .run(...params);
+      } catch (err) {
+        if (String(err?.message || "").includes("UNIQUE")) {
+          throw new DomainError("That Google account or email is already linked to another user.", 409);
+        }
+        throw err;
+      }
+    });
+    return this.getById(userId);
+  }
+
   getById(userId) {
     const query = `
       SELECT u.*, w.code AS worker_code, w.block_code AS block_code
@@ -84,7 +171,7 @@ export class SqliteUserRepository {
     let query = `
       SELECT
         u.id, u.username, u.display_name, u.worker_id, u.is_active,
-        u.contact_no, u.avatar_url, u.created_at,
+        u.contact_no, u.avatar_url, u.email, u.google_sub, u.created_at,
         w.code AS worker_code, w.name AS worker_name, w.block_code, w.color AS worker_color,
         COUNT(a.tag) AS assigned_count,
         COALESCE(SUM(CASE WHEN a.status = 'in_progress' THEN 1 ELSE 0 END), 0) AS in_progress_count,
@@ -107,10 +194,10 @@ export class SqliteUserRepository {
     });
   }
 
-  updateWorkerAccount(userId, { isActive = null, passwordHash = null } = {}) {
+  updateWorkerAccount(userId, { isActive = null, passwordHash = null, email = undefined } = {}) {
     this._connFactory.withTransaction((conn) => {
       const row = conn
-        .prepare("SELECT id, role FROM users WHERE id = ?")
+        .prepare("SELECT id, role, email FROM users WHERE id = ?")
         .get(userId);
       if (!row || row.role !== "worker") {
         throw new NotFoundError(`Worker account ${userId} not found`);
@@ -126,14 +213,29 @@ export class SqliteUserRepository {
         updates.push("password_hash = ?");
         params.push(passwordHash);
       }
+      if (email !== undefined) {
+        const nextEmail = email ? email : null;
+        updates.push("email = ?");
+        params.push(nextEmail);
+        if ((row.email || null) !== nextEmail) {
+          updates.push("google_sub = NULL");
+        }
+      }
       if (!updates.length) {
         throw new ValidationError("No worker account changes provided.");
       }
 
       params.push(userId);
-      conn
-        .prepare(`UPDATE users SET ${updates.join(", ")} WHERE id = ?`)
-        .run(...params);
+      try {
+        conn
+          .prepare(`UPDATE users SET ${updates.join(", ")} WHERE id = ?`)
+          .run(...params);
+      } catch (err) {
+        if (String(err?.message || "").includes("UNIQUE")) {
+          throw new DomainError("That email is already linked to another account.", 409);
+        }
+        throw err;
+      }
     });
 
     const accounts = this.listWorkerAccounts().filter((a) => a.id === userId);

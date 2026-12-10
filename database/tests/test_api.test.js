@@ -7,12 +7,15 @@ import { afterEach, before, beforeEach, describe, it } from "node:test";
 import { createServer } from "../app.js";
 import { DatabaseConfig } from "../config.js";
 import { RoadNetwork } from "../routing/road_graph.js";
+import { GoogleOAuthService } from "../services/google_oauth_service.js";
 
 describe("ApiIntegrationTests", () => {
   let sharedNetwork;
   let tmpDir;
   let server;
   let baseUrl;
+
+  let latestNonce = null;
 
   before(() => {
     const cfg = new DatabaseConfig();
@@ -28,7 +31,31 @@ describe("ApiIntegrationTests", () => {
       port: 0,
       scryptN: 1 << 10,
     });
-    server = createServer(cfg, { roadNetwork: sharedNetwork });
+    const oauthMock = new GoogleOAuthService({
+      clientId: "test-client-id",
+      clientSecret: "test-client-secret",
+      cookieSecret: "test-cookie-secret",
+      oauthClient: {
+        verifyIdToken: async () => ({
+          getPayload: () => ({
+            sub: "google-sub-ca-w1",
+            email: "caw1@gmail.com",
+            email_verified: true,
+            name: "CA W1",
+            picture: "https://lh3.googleusercontent.com/w1.png",
+            nonce: latestNonce,
+          }),
+        }),
+      },
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({ id_token: "mock-id-token" }),
+      }),
+    });
+    server = createServer(cfg, {
+      roadNetwork: sharedNetwork,
+      googleOAuthService: oauthMock,
+    });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const addr = server.address();
     baseUrl = `http://127.0.0.1:${addr.port}`;
@@ -266,9 +293,43 @@ describe("ApiIntegrationTests", () => {
     const [resetStatus] = await sup(
       "PATCH",
       `/api/accounts/workers/${w1Acct.id}`,
-      { password: "reset999" }
+      { password: "reset999", email: "caw1@gmail.com" }
     );
     assert.equal(resetStatus, 200);
     assert.equal((await wrk("GET", "/api/workers"))[0], 401);
+
+    const startResp = await fetch(
+      `${baseUrl}/api/auth/google/start?redirect=/worker/ca-w1&expected=ca-w1`,
+      { redirect: "manual" }
+    );
+    assert.equal(startResp.status, 302);
+    const locationHdr = startResp.headers.get("location");
+    assert.ok(locationHdr.startsWith("https://accounts.google.com/o/oauth2/v2/auth?"));
+    const authUrl = new URL(locationHdr);
+    latestNonce = authUrl.searchParams.get("nonce");
+    const oauthState = authUrl.searchParams.get("state");
+    const stateSetCookie = startResp.headers.getSetCookie()[0].split(";")[0];
+
+    const cbResp = await fetch(
+      `${baseUrl}/api/auth/google/callback?code=mock-code&state=${encodeURIComponent(oauthState)}`,
+      {
+        redirect: "manual",
+        headers: { Cookie: stateSetCookie },
+      }
+    );
+    assert.equal(cbResp.status, 302);
+    assert.equal(cbResp.headers.get("location"), "/worker/ca-w1");
+    const sessionCookie = cbResp.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("bound_session="))
+      .split(";")[0];
+
+    const meResp = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Cookie: sessionCookie },
+    });
+    const meJson = await meResp.json();
+    assert.equal(meJson.user.username, "ca-w1");
+    assert.equal(meJson.user.email, "caw1@gmail.com");
+    assert.equal(meJson.user.has_google, true);
   });
 });

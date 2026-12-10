@@ -3,15 +3,7 @@ import { STATUS_LABELS } from "../config/mapConfig.js";
 import { sortAssignmentsByRouteOrder } from "../services/assignmentService.js";
 import { AccountBar } from "./AccountBar.jsx";
 import { AssignedBuildingRow } from "./AssignedBuildingRow.jsx";
-import GlideSelect from "./GlideSelect.jsx";
 import { WasteTypeSelector } from "./WasteTypeSelector.jsx";
-
-const STATUS_FILTER_OPTIONS = [
-  { value: "ALL", label: "All houses" },
-  { value: "assigned", label: "Assigned" },
-  { value: "in_progress", label: "In Progress" },
-  { value: "completed", label: "Completed" },
-];
 
 const MOBILE_PAGE_SIZE = 4;
 
@@ -27,14 +19,12 @@ export function WorkerDashboardSidebar({
   onOpenSettings,
   onLogout,
 }) {
-  const [statusFilter, setStatusFilter] = useState("ALL");
   const [logError, setLogError] = useState(null);
   const [pageIndex, setPageIndex] = useState(0);
   const trackRef = useRef(null);
   const scrollRafRef = useRef(0);
   const animTargetPageRef = useRef(null);
   const prevSelectedTagRef = useRef(null);
-  const prevFilterRef = useRef(statusFilter);
   const safePageIndexRef = useRef(0);
 
   const selectedAssignment = useMemo(
@@ -86,24 +76,16 @@ export function WorkerDashboardSidebar({
     [assignments, route?.orderedTags]
   );
 
-  const visibleHouses = useMemo(
-    () =>
-      statusFilter === "ALL"
-        ? orderedAssignments
-        : orderedAssignments.filter((a) => a.status === statusFilter),
-    [orderedAssignments, statusFilter]
-  );
-
   const pages = useMemo(() => {
     const list = [];
-    for (let start = 0; start < visibleHouses.length; start += MOBILE_PAGE_SIZE) {
-      const slice = visibleHouses.slice(start, start + MOBILE_PAGE_SIZE);
+    for (let start = 0; start < orderedAssignments.length; start += MOBILE_PAGE_SIZE) {
+      const slice = orderedAssignments.slice(start, start + MOBILE_PAGE_SIZE);
       list.push(
         Array.from({ length: MOBILE_PAGE_SIZE }, (_, idx) => slice[idx] || null)
       );
     }
     return list;
-  }, [visibleHouses]);
+  }, [orderedAssignments]);
 
   const pageCount = pages.length;
   const safePageIndex = pageCount === 0 ? 0 : Math.min(pageIndex, pageCount - 1);
@@ -151,27 +133,16 @@ export function WorkerDashboardSidebar({
   };
 
   useEffect(() => {
-    const filterChanged = prevFilterRef.current !== statusFilter;
     const tagChanged = prevSelectedTagRef.current !== selectedTag;
-    prevFilterRef.current = statusFilter;
     prevSelectedTagRef.current = selectedTag;
 
-    if (!tagChanged && !filterChanged) return;
+    if (!tagChanged || !selectedTag) return;
 
-    if (selectedTag) {
-      const idx = visibleHouses.findIndex((a) => a.tag === selectedTag);
-      if (idx >= 0) {
-        scrollToPage(
-          Math.floor(idx / MOBILE_PAGE_SIZE),
-          filterChanged ? "auto" : "smooth"
-        );
-        return;
-      }
+    const idx = orderedAssignments.findIndex((a) => a.tag === selectedTag);
+    if (idx >= 0) {
+      scrollToPage(Math.floor(idx / MOBILE_PAGE_SIZE), "smooth");
     }
-    if (filterChanged) {
-      scrollToPage(0, "auto");
-    }
-  }, [selectedTag, statusFilter, visibleHouses, scrollToPage]);
+  }, [selectedTag, orderedAssignments, scrollToPage]);
 
   useEffect(() => {
     if (pageCount === 0) {
@@ -286,31 +257,14 @@ export function WorkerDashboardSidebar({
 
       <div className="section worker-houses-section">
         <div className="section-row">
-          <span className="section-label">My houses ({visibleHouses.length})</span>
-          <div style={{ width: 132 }}>
-            <GlideSelect
-              options={STATUS_FILTER_OPTIONS}
-              value={statusFilter}
-              ariaLabel="Filter my houses"
-              showTags={false}
-              fullWidth
-              accentColor="#8ec07c"
-              surfaceColor="#3c3836"
-              highlightColor="#504945"
-              textColor="#ebdbb2"
-              size="sm"
-              radius={6}
-              menuWidth={144}
-              onChange={(val) => setStatusFilter(val)}
-            />
-          </div>
+          <span className="section-label">My houses ({orderedAssignments.length})</span>
         </div>
 
         <div className="worker-house-list" role="list">
-          {visibleHouses.length === 0 ? (
-            <p className="muted">No houses match.</p>
+          {orderedAssignments.length === 0 ? (
+            <p className="muted">No houses assigned.</p>
           ) : (
-            visibleHouses.map((a) => (
+            orderedAssignments.map((a) => (
               <AssignedBuildingRow
                 key={a.tag}
                 assignment={a}
@@ -333,8 +287,8 @@ export function WorkerDashboardSidebar({
             ‹
           </button>
 
-          {visibleHouses.length === 0 ? (
-            <p className="muted worker-pager-empty">No houses match.</p>
+          {orderedAssignments.length === 0 ? (
+            <p className="muted worker-pager-empty">No houses assigned.</p>
           ) : (
             <div
               ref={trackRef}

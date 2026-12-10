@@ -19,12 +19,13 @@ import { WorkerSeeder } from "./seeder.js";
 import { AccountService } from "./services/account_service.js";
 import { AssignmentService } from "./services/assignment_service.js";
 import { AuthService } from "./services/auth_service.js";
+import { GoogleOAuthService } from "./services/google_oauth_service.js";
 import { RoutePlannerService } from "./services/route_service.js";
 import { WorkerService } from "./services/worker_service.js";
 
 export function createServer(
   config = null,
-  { resetDb = false, roadNetwork = null } = {}
+  { resetDb = false, roadNetwork = null, googleOAuthService = null } = {}
 ) {
   const cfg = config || new DatabaseConfig();
   const connFactory = new SQLiteConnectionFactory(cfg.dbPath);
@@ -66,6 +67,7 @@ export function createServer(
     assignmentRepo,
     pathPlanner
   );
+  const oauthService = googleOAuthService || new GoogleOAuthService();
 
   const router = buildApiRouter({
     workerService,
@@ -73,6 +75,7 @@ export function createServer(
     authService,
     accountService,
     routeService,
+    googleOAuthService: oauthService,
   });
   const requestHandler = makeRequestHandler(router, { authService });
   return http.createServer(requestHandler);

@@ -53,6 +53,8 @@ export function createUser({
   isActive = true,
   contactNo = "",
   avatarUrl = "",
+  email = "",
+  hasGoogle = false,
   createdAt = "",
 }) {
   return {
@@ -66,6 +68,8 @@ export function createUser({
     is_active: Boolean(isActive),
     contact_no: contactNo,
     avatar_url: avatarUrl,
+    email,
+    has_google: Boolean(hasGoogle),
     created_at: createdAt,
   };
 }
@@ -85,6 +89,8 @@ export function createWorkerAccount({
   completedCount = 0,
   contactNo = "",
   avatarUrl = "",
+  email = "",
+  hasGoogle = false,
   createdAt = "",
 }) {
   return {
@@ -102,6 +108,8 @@ export function createWorkerAccount({
     completed_count: completedCount,
     contact_no: contactNo,
     avatar_url: avatarUrl,
+    email,
+    has_google: Boolean(hasGoogle),
     created_at: createdAt,
   };
 }

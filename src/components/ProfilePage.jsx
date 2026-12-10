@@ -33,7 +33,9 @@ export function ProfilePage({
   const [search, setSearch] = useState("");
   const [acctLoading, setAcctLoading] = useState(false);
   const [editingUserId, setEditingUserId] = useState(null);
+  const [editingMode, setEditingMode] = useState(null);
   const [draftPassword, setDraftPassword] = useState("");
+  const [draftEmail, setDraftEmail] = useState("");
   const [acctFeedback, setAcctFeedback] = useState(null);
 
   useEffect(() => {
@@ -178,8 +180,28 @@ export function ProfilePage({
       const updated = await updateWorkerAccount(userId, { password: draftPassword });
       setAccounts((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
       setEditingUserId(null);
+      setEditingMode(null);
       setDraftPassword("");
       setAcctFeedback({ type: "ok", text: `Updated password for ${updated.username}.` });
+    } catch (err) {
+      setAcctFeedback({ type: "error", text: err.message });
+    }
+  };
+
+  const handleSaveWorkerEmail = async (userId) => {
+    setAcctFeedback(null);
+    try {
+      const updated = await updateWorkerAccount(userId, { email: draftEmail.trim() });
+      setAccounts((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
+      setEditingUserId(null);
+      setEditingMode(null);
+      setDraftEmail("");
+      setAcctFeedback({
+        type: "ok",
+        text: updated.email
+          ? `Linked ${updated.email} to ${updated.username}.`
+          : `Cleared Google email for ${updated.username}.`,
+      });
     } catch (err) {
       setAcctFeedback({ type: "error", text: err.message });
     }
@@ -238,6 +260,7 @@ export function ProfilePage({
           <div className="profile-identity">
             <strong className="profile-name">{user?.display_name}</strong>
             <span className="account-username">@{user?.username}</span>
+            {user?.email && <span className="account-username">{user.email}</span>}
             <span className="profile-role-badge">{roleBadge}</span>
             <div className="profile-photo-actions">
               <button
@@ -414,10 +437,16 @@ export function ProfilePage({
                         {acc.assigned_count} assigned · {acc.completed_count} done
                         {acc.contact_no ? ` · ${acc.contact_no}` : ""}
                       </span>
+                      {acc.email && (
+                        <span className="account-email-line">
+                          {acc.email}
+                          {acc.has_google ? " · Google" : ""}
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  {editingUserId === acc.id ? (
+                  {editingUserId === acc.id && editingMode === "password" ? (
                     <div className="account-row-edit">
                       <input
                         type="password"
@@ -429,6 +458,7 @@ export function ProfilePage({
                           if (e.key === "Enter") handleResetPassword(acc.id);
                           if (e.key === "Escape") {
                             setEditingUserId(null);
+                            setEditingMode(null);
                             setDraftPassword("");
                           }
                         }}
@@ -446,7 +476,45 @@ export function ProfilePage({
                         className="mini-btn"
                         onClick={() => {
                           setEditingUserId(null);
+                          setEditingMode(null);
                           setDraftPassword("");
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ) : editingUserId === acc.id && editingMode === "email" ? (
+                    <div className="account-row-edit">
+                      <input
+                        type="email"
+                        className="worker-name-input worker-email-input"
+                        placeholder="worker@gmail.com"
+                        value={draftEmail}
+                        onChange={(e) => setDraftEmail(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleSaveWorkerEmail(acc.id);
+                          if (e.key === "Escape") {
+                            setEditingUserId(null);
+                            setEditingMode(null);
+                            setDraftEmail("");
+                          }
+                        }}
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        className="mini-btn"
+                        onClick={() => handleSaveWorkerEmail(acc.id)}
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        className="mini-btn"
+                        onClick={() => {
+                          setEditingUserId(null);
+                          setEditingMode(null);
+                          setDraftEmail("");
                         }}
                       >
                         ✕
@@ -457,9 +525,22 @@ export function ProfilePage({
                       <button
                         type="button"
                         className="mini-btn"
+                        title="Link Google email"
+                        onClick={() => {
+                          setEditingUserId(acc.id);
+                          setEditingMode("email");
+                          setDraftEmail(acc.email || "");
+                        }}
+                      >
+                        Email
+                      </button>
+                      <button
+                        type="button"
+                        className="mini-btn"
                         title="Reset password"
                         onClick={() => {
                           setEditingUserId(acc.id);
+                          setEditingMode("password");
                           setDraftPassword("");
                         }}
                       >

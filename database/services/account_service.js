@@ -8,12 +8,15 @@ export class AccountService {
     this._hasher = hasher;
   }
 
-  listWorkerAccounts(blockCode = null) {
+  async listWorkerAccounts(blockCode = null) {
     const cleanedBlock = blockCode ? String(blockCode).trim().toUpperCase() : null;
     return this._userRepo.listWorkerAccounts(cleanedBlock);
   }
 
-  updateWorkerAccount(userId, { isActive = null, newPassword = null } = {}) {
+  async updateWorkerAccount(
+    userId,
+    { isActive = null, newPassword = null, email = undefined } = {}
+  ) {
     let passwordHash = null;
     if (newPassword !== null && newPassword !== undefined) {
       const pw = String(newPassword);
@@ -23,12 +26,26 @@ export class AccountService {
       passwordHash = this._hasher.hashPassword(pw);
     }
 
-    const updated = this._userRepo.updateWorkerAccount(userId, {
+    let normalizedEmail = undefined;
+    if (email !== undefined) {
+      if (email === null || String(email).trim() === "") {
+        normalizedEmail = "";
+      } else {
+        const cleaned = String(email).trim().toLowerCase();
+        if (cleaned.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+          throw new ValidationError("Provide a valid email address.");
+        }
+        normalizedEmail = cleaned;
+      }
+    }
+
+    const updated = await this._userRepo.updateWorkerAccount(userId, {
       isActive,
       passwordHash,
+      email: normalizedEmail,
     });
     if (isActive === false || passwordHash !== null) {
-      this._sessionRepo.deleteForUser(userId);
+      await this._sessionRepo.deleteForUser(userId);
     }
     return updated;
   }

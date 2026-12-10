@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 
 import {
+  DomainError,
   ForbiddenError,
   UnauthorizedError,
   ValidationError,
@@ -221,6 +222,33 @@ class FakeUserRepo {
     return r ? { ...r } : null;
   }
 
+  getAuthRowByGoogleSubOrEmail(googleSub, email) {
+    for (const r of this.rows.values()) {
+      if (googleSub && r.google_sub === googleSub) return { ...r };
+    }
+    for (const r of this.rows.values()) {
+      if (email && r.email && r.email.toLowerCase() === email.toLowerCase()) {
+        return { ...r };
+      }
+    }
+    return null;
+  }
+
+  getSupervisorAuthRow() {
+    for (const r of this.rows.values()) {
+      if (r.role === "supervisor") return { ...r };
+    }
+    return null;
+  }
+
+  linkGoogleIdentity(userId, { googleSub = null, email = null, avatarUrl = null } = {}) {
+    const r = this.rows.get(userId);
+    if (googleSub) r.google_sub = googleSub;
+    if (email) r.email = email;
+    if (avatarUrl && !r.avatar_url) r.avatar_url = avatarUrl;
+    return this.getById(userId);
+  }
+
   getById(userId) {
     const r = this.rows.get(userId);
     if (!r) return null;
@@ -233,6 +261,10 @@ class FakeUserRepo {
       workerCode: r.worker_code,
       blockCode: r.block_code,
       isActive: Boolean(r.is_active),
+      contactNo: r.contact_no ?? "",
+      avatarUrl: r.avatar_url ?? "",
+      email: r.email ?? "",
+      hasGoogle: Boolean(r.google_sub),
     });
   }
 
@@ -250,17 +282,26 @@ class FakeUserRepo {
           blockCode: r.block_code,
           workerColor: "#06b6d4",
           isActive: Boolean(r.is_active),
+          email: r.email ?? "",
+          hasGoogle: Boolean(r.google_sub),
         })
       );
   }
 
-  updateWorkerAccount(userId, { isActive = null, passwordHash = null } = {}) {
+  updateWorkerAccount(userId, { isActive = null, passwordHash = null, email = undefined } = {}) {
     const r = this.rows.get(userId);
     if (isActive !== null && isActive !== undefined) {
       r.is_active = isActive ? 1 : 0;
     }
     if (passwordHash !== null && passwordHash !== undefined) {
       r.password_hash = passwordHash;
+    }
+    if (email !== undefined) {
+      const nextEmail = email || null;
+      if ((r.email || null) !== nextEmail) {
+        r.google_sub = null;
+      }
+      r.email = nextEmail;
     }
     return this.listWorkerAccounts()[0];
   }
@@ -334,18 +375,21 @@ describe("ServiceTests", () => {
     const sessionRepo = new FakeSessionRepo(userRepo);
     workerSvc = new WorkerService(workerRepo);
     assignSvc = new AssignmentService(assignRepo, workerRepo);
-    authSvc = new AuthService(userRepo, sessionRepo, { hasher });
+    authSvc = new AuthService(userRepo, sessionRepo, {
+      hasher,
+      supervisorEmails: ["boss@example.com", "boss2@example.com"],
+    });
     acctSvc = new AccountService(userRepo, sessionRepo, hasher);
   });
 
-  it("validates worker names", () => {
-    assert.throws(() => workerSvc.renameWorker(1, "   "), ValidationError);
-    const renamed = workerSvc.renameWorker(1, "  Rohan Das  ");
+  it("validates worker names", async () => {
+    await assert.rejects(() => workerSvc.renameWorker(1, "   "), ValidationError);
+    const renamed = await workerSvc.renameWorker(1, "  Rohan Das  ");
     assert.equal(renamed.name, "Rohan Das");
   });
 
-  it("validates status, wasteType, and own-progress ownership guard", () => {
-    assert.throws(
+  it("validates status, wasteType, and own-progress ownership guard", async () => {
+    await assert.rejects(
       () =>
         assignSvc.upsertAssignment({
           tag: "CA - 001",
@@ -356,12 +400,12 @@ describe("ServiceTests", () => {
       ValidationError
     );
 
-    assignSvc.batchAssign({
+    await assignSvc.batchAssign({
       items: [{ tag: "CA - 001", block: "ca", osmId: "way/1" }],
       workerId: 1,
     });
 
-    assert.throws(
+    await assert.rejects(
       () =>
         assignSvc.updateOwnProgress({
           workerId: 2,
@@ -371,7 +415,7 @@ describe("ServiceTests", () => {
         }),
       ForbiddenError
     );
-    assert.throws(
+    await assert.rejects(
       () =>
         assignSvc.updateOwnProgress({
           workerId: 1,
@@ -382,7 +426,7 @@ describe("ServiceTests", () => {
       ForbiddenError
     );
 
-    const updated = assignSvc.updateOwnProgress({
+    const updated = await assignSvc.updateOwnProgress({
       workerId: 1,
       tag: "CA - 001",
       status: "completed",
@@ -393,7 +437,7 @@ describe("ServiceTests", () => {
     assert.equal(updated.notes, "Met owner");
     assert.equal(updated.waste_type, "both");
 
-    const kept = assignSvc.updateOwnProgress({
+    const kept = await assignSvc.updateOwnProgress({
       workerId: 1,
       tag: "CA - 001",
       status: "in_progress",
@@ -401,7 +445,7 @@ describe("ServiceTests", () => {
     assert.equal(kept.status, "in_progress");
     assert.equal(kept.waste_type, "both");
 
-    assert.throws(
+    await assert.rejects(
       () =>
         assignSvc.updateOwnProgress({
           workerId: 1,
@@ -412,46 +456,97 @@ describe("ServiceTests", () => {
     );
   });
 
-  it("handles auth login, deactivation, and password reset session revocation", () => {
-    const [user, token] = authSvc.login("CA-W1", "worker123");
+  it("handles auth login, deactivation, and password reset session revocation", async () => {
+    const [user, token] = await authSvc.login("CA-W1", "worker123");
     assert.equal(user.role, "worker");
-    assert.ok(authSvc.authenticate(token));
+    assert.ok(await authSvc.authenticate(token));
 
-    acctSvc.updateWorkerAccount(user.id, { isActive: false });
-    assert.equal(authSvc.authenticate(token), null);
-    assert.throws(() => authSvc.login("ca-w1", "worker123"), UnauthorizedError);
+    await acctSvc.updateWorkerAccount(user.id, { isActive: false });
+    assert.equal(await authSvc.authenticate(token), null);
+    await assert.rejects(() => authSvc.login("ca-w1", "worker123"), UnauthorizedError);
 
-    acctSvc.updateWorkerAccount(user.id, {
+    await acctSvc.updateWorkerAccount(user.id, {
       isActive: true,
       newPassword: "newpass99",
     });
-    assert.throws(() => authSvc.login("ca-w1", "worker123"), UnauthorizedError);
-    const [user2, token2] = authSvc.login("ca-w1", "newpass99");
+    await assert.rejects(() => authSvc.login("ca-w1", "worker123"), UnauthorizedError);
+    const [user2, token2] = await authSvc.login("ca-w1", "newpass99");
     assert.equal(user2.username, "ca-w1");
-    authSvc.logout(token2);
-    assert.equal(authSvc.authenticate(token2), null);
+    await authSvc.logout(token2);
+    assert.equal(await authSvc.authenticate(token2), null);
   });
 
-  it("validates and updates user profile contact number and avatar", () => {
-    const [user] = authSvc.login("CA-W1", "worker123");
-    assert.throws(
+  it("handles Google OAuth linking, supervisor allowlist, and route checks", async () => {
+    await assert.rejects(
+      () => authSvc.loginWithGoogle({ sub: "g-1", email: "stranger@gmail.com" }),
+      ForbiddenError
+    );
+
+    const [supUser] = await authSvc.loginWithGoogle({
+      sub: "g-sup",
+      email: "boss@example.com",
+      picture: "https://lh3.googleusercontent.com/sup.png",
+    });
+    assert.equal(supUser.role, "supervisor");
+    assert.equal(supUser.email, "boss@example.com");
+    assert.equal(supUser.has_google, true);
+
+    const [supUser2] = await authSvc.loginWithGoogle({
+      sub: "g-sup-2",
+      email: "boss2@example.com",
+    });
+    assert.equal(supUser2.role, "supervisor");
+    assert.equal(supUser2.username, "supervisor");
+
+    await assert.rejects(
+      () => acctSvc.updateWorkerAccount(2, { email: "not-an-email" }),
+      ValidationError
+    );
+
+    const linkedAcct = await acctSvc.updateWorkerAccount(2, {
+      email: "Worker.One@gmail.com",
+    });
+    assert.equal(linkedAcct.email, "worker.one@gmail.com");
+
+    await assert.rejects(
+      () =>
+        authSvc.loginWithGoogle({
+          sub: "g-w1",
+          email: "worker.one@gmail.com",
+          expectedUsername: "ca-w2",
+        }),
+      ForbiddenError
+    );
+
+    const [wrkUser, wrkToken] = await authSvc.loginWithGoogle({
+      sub: "g-w1",
+      email: "worker.one@gmail.com",
+      expectedUsername: "ca-w1",
+    });
+    assert.equal(wrkUser.username, "ca-w1");
+    assert.ok(await authSvc.authenticate(wrkToken));
+  });
+
+  it("validates and updates user profile contact number and avatar", async () => {
+    const [user] = await authSvc.login("CA-W1", "worker123");
+    await assert.rejects(
       () => authSvc.updateProfile(user.id, { contactNo: "abc" }),
       ValidationError
     );
-    assert.throws(
+    await assert.rejects(
       () => authSvc.updateProfile(user.id, { avatarUrl: "https://example.com/a.png" }),
       ValidationError
     );
 
     const sampleImg = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
-    const updated = authSvc.updateProfile(user.id, {
+    const updated = await authSvc.updateProfile(user.id, {
       contactNo: " +91 98765-43210 ",
       avatarUrl: sampleImg,
     });
     assert.equal(updated.contact_no, "+91 98765-43210");
     assert.equal(updated.avatar_url, sampleImg);
 
-    const cleared = authSvc.updateProfile(user.id, { avatarUrl: "" });
+    const cleared = await authSvc.updateProfile(user.id, { avatarUrl: "" });
     assert.equal(cleared.avatar_url, "");
     assert.equal(cleared.contact_no, "+91 98765-43210");
   });

@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS users (
   is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   contact_no TEXT NOT NULL DEFAULT '',
   avatar_url TEXT NOT NULL DEFAULT '',
+  email TEXT,
+  google_sub TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   CHECK (
     (role = 'supervisor' AND worker_id IS NULL) OR
@@ -75,6 +77,13 @@ WHEN NEW.block_code != (SELECT block_code FROM workers WHERE id = NEW.worker_id)
 BEGIN
   SELECT RAISE(ABORT, 'Worker block_code does not match building block_code');
 END;
+`;
+
+export const USER_OAUTH_INDEX_SQL = `
+CREATE UNIQUE INDEX IF NOT EXISTS ux_users_email
+  ON users(LOWER(email)) WHERE email IS NOT NULL AND email != '';
+CREATE UNIQUE INDEX IF NOT EXISTS ux_users_google_sub
+  ON users(google_sub) WHERE google_sub IS NOT NULL AND google_sub != '';
 `;
 
 export const RESET_SQL = `
@@ -150,6 +159,13 @@ export class SQLiteConnectionFactory {
       if (!userCols.has("avatar_url")) {
         conn.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT '';");
       }
+      if (!userCols.has("email")) {
+        conn.exec("ALTER TABLE users ADD COLUMN email TEXT;");
+      }
+      if (!userCols.has("google_sub")) {
+        conn.exec("ALTER TABLE users ADD COLUMN google_sub TEXT;");
+      }
+      conn.exec(USER_OAUTH_INDEX_SQL);
     });
   }
 
@@ -157,6 +173,7 @@ export class SQLiteConnectionFactory {
     this.withConnection((conn) => {
       conn.exec(RESET_SQL);
       conn.exec(SCHEMA_SQL);
+      conn.exec(USER_OAUTH_INDEX_SQL);
     });
   }
 }

@@ -106,6 +106,75 @@ export class RoadNetwork {
     return Math.hypot(dx, dy);
   }
 
+  static _indexEdges(nodes, edgePairs) {
+    const adj = Array.from({ length: nodes.length }, () => []);
+    const edges = [];
+    const grid = new Map();
+
+    for (const [u, v, lengthM] of edgePairs) {
+      const eIdx = edges.length;
+      edges.push({ idx: eIdx, u, v, lengthM });
+      adj[u].push([v, lengthM]);
+      adj[v].push([u, lengthM]);
+
+      const minCx = Math.floor(Math.min(nodes[u][0], nodes[v][0]) / CELL_SIZE_DEG);
+      const maxCx = Math.floor(Math.max(nodes[u][0], nodes[v][0]) / CELL_SIZE_DEG);
+      const minCy = Math.floor(Math.min(nodes[u][1], nodes[v][1]) / CELL_SIZE_DEG);
+      const maxCy = Math.floor(Math.max(nodes[u][1], nodes[v][1]) / CELL_SIZE_DEG);
+      for (let gx = minCx; gx <= maxCx; gx++) {
+        for (let gy = minCy; gy <= maxCy; gy++) {
+          const cellKey = `${gx},${gy}`;
+          let list = grid.get(cellKey);
+          if (!list) {
+            list = [];
+            grid.set(cellKey, list);
+          }
+          list.push(eIdx);
+        }
+      }
+    }
+
+    const mainComponent = RoadNetwork._largestComponent(adj);
+    return { edges, adj, grid, mainComponent };
+  }
+
+  toSnapshot() {
+    return {
+      version: 1,
+      cosLat: this._mPerDegLon / 111412.84,
+      nodes: this.nodes.map(([lon, lat]) => [
+        Number(lon.toFixed(7)),
+        Number(lat.toFixed(7)),
+      ]),
+      edges: this.edges.map((e) => [e.u, e.v, Number(e.lengthM.toFixed(2))]),
+      buildingCentroids: Array.from(this.buildingCentroids.entries()).map(
+        ([tag, [lon, lat]]) => [tag, [Number(lon.toFixed(7)), Number(lat.toFixed(7))]]
+      ),
+    };
+  }
+
+  static fromSnapshot(snapshotOrPath) {
+    const raw =
+      typeof snapshotOrPath === "string"
+        ? JSON.parse(fs.readFileSync(snapshotOrPath, "utf8"))
+        : snapshotOrPath;
+    const nodes = raw.nodes || [];
+    const { edges, adj, grid, mainComponent } = RoadNetwork._indexEdges(
+      nodes,
+      raw.edges || []
+    );
+    const buildingCentroids = new Map(raw.buildingCentroids || []);
+    return new RoadNetwork({
+      nodes,
+      edges,
+      adj,
+      mainComponent,
+      grid,
+      buildingCentroids,
+      cosLat: Number(raw.cosLat),
+    });
+  }
+
   static fromTilesAndBlocks(tilesZ17Dir, blocksDir) {
     const polylines = extractRoadLinestrings(tilesZ17Dir, 17);
     const centroids = RoadNetwork._loadBuildingCentroids(blocksDir);
@@ -124,9 +193,7 @@ export class RoadNetwork {
     const nodeIds = new Map();
     const nodes = [];
     const edgeSet = new Set();
-    const edges = [];
-    const adj = [];
-    const grid = new Map();
+    const edgePairs = [];
 
     const getNode = (lon, lat) => {
       const qKey = `${Math.round(lon * 100000)},${Math.round(lat * 100000)}`;
@@ -135,7 +202,6 @@ export class RoadNetwork {
         nid = nodes.length;
         nodeIds.set(qKey, nid);
         nodes.push([lon, lat]);
-        adj.push([]);
       }
       return nid;
     };
@@ -156,30 +222,11 @@ export class RoadNetwork {
         const lengthM = Math.hypot(dx, dy);
         if (lengthM < 0.05) continue;
 
-        const eIdx = edges.length;
-        edges.push({ idx: eIdx, u, v, lengthM });
-        adj[u].push([v, lengthM]);
-        adj[v].push([u, lengthM]);
-
-        const minCx = Math.floor(Math.min(nodes[u][0], nodes[v][0]) / CELL_SIZE_DEG);
-        const maxCx = Math.floor(Math.max(nodes[u][0], nodes[v][0]) / CELL_SIZE_DEG);
-        const minCy = Math.floor(Math.min(nodes[u][1], nodes[v][1]) / CELL_SIZE_DEG);
-        const maxCy = Math.floor(Math.max(nodes[u][1], nodes[v][1]) / CELL_SIZE_DEG);
-        for (let gx = minCx; gx <= maxCx; gx++) {
-          for (let gy = minCy; gy <= maxCy; gy++) {
-            const cellKey = `${gx},${gy}`;
-            let list = grid.get(cellKey);
-            if (!list) {
-              list = [];
-              grid.set(cellKey, list);
-            }
-            list.push(eIdx);
-          }
-        }
+        edgePairs.push([u, v, lengthM]);
       }
     }
 
-    const mainComponent = RoadNetwork._largestComponent(adj);
+    const { edges, adj, grid, mainComponent } = RoadNetwork._indexEdges(nodes, edgePairs);
     return new RoadNetwork({
       nodes,
       edges,

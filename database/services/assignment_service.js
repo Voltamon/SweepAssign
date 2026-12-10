@@ -30,7 +30,7 @@ export class AssignmentService {
     return cleaned;
   }
 
-  listAssignments({ workerId = null, blockCode = null } = {}) {
+  async listAssignments({ workerId = null, blockCode = null } = {}) {
     const cleanedBlock = blockCode ? String(blockCode).trim().toUpperCase() : null;
     return this._assignmentRepo.listAll({
       workerId,
@@ -38,7 +38,7 @@ export class AssignmentService {
     });
   }
 
-  upsertAssignment({
+  async upsertAssignment({
     tag,
     blockCode,
     workerId,
@@ -60,7 +60,7 @@ export class AssignmentService {
       throw new ValidationError("Block code is required.");
     }
 
-    if (!this._workerRepo.getById(workerId)) {
+    if (!(await this._workerRepo.getById(workerId))) {
       throw new NotFoundError(`Worker ${workerId} not found`);
     }
 
@@ -79,7 +79,7 @@ export class AssignmentService {
     });
   }
 
-  updateOwnProgress({
+  async updateOwnProgress({
     workerId,
     tag,
     status = null,
@@ -91,7 +91,7 @@ export class AssignmentService {
       throw new ValidationError("Building tag is required.");
     }
 
-    const existing = this._assignmentRepo.getByTag(cleanedTag);
+    const existing = await this._assignmentRepo.getByTag(cleanedTag);
     if (!existing || existing.worker_id !== workerId) {
       throw new ForbiddenError("You can only update buildings currently assigned to you.");
     }
@@ -114,12 +114,12 @@ export class AssignmentService {
     );
   }
 
-  batchAssign({ items, workerId, status = "assigned", overwrite = false }) {
+  async batchAssign({ items, workerId, status = "assigned", overwrite = false }) {
     if (!Array.isArray(items) || items.length === 0) {
       throw new ValidationError("At least one building inside the fence is required.");
     }
 
-    if (!this._workerRepo.getById(workerId)) {
+    if (!(await this._workerRepo.getById(workerId))) {
       throw new NotFoundError(`Worker ${workerId} not found`);
     }
 
@@ -149,7 +149,7 @@ export class AssignmentService {
     );
   }
 
-  batchUnassign(tags) {
+  async batchUnassign(tags) {
     const cleaned = (tags || [])
       .map((t) => String(t).trim())
       .filter(Boolean);
@@ -159,12 +159,12 @@ export class AssignmentService {
     return this._assignmentRepo.batchUnassign(cleaned);
   }
 
-  deleteAssignment(tag) {
+  async deleteAssignment(tag) {
     const cleanedTag = String(tag || "").trim();
     if (!cleanedTag) {
       throw new ValidationError("Building tag is required.");
     }
-    const deleted = this._assignmentRepo.deleteByTag(cleanedTag);
+    const deleted = await this._assignmentRepo.deleteByTag(cleanedTag);
     if (!deleted) {
       throw new NotFoundError(`No assignment found for building '${cleanedTag}'.`);
     }
