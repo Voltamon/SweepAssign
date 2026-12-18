@@ -1699,6 +1699,40 @@ h2 {
   font-size: 14px;
 }
 
+.worker-distance-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  border: none;
+}
+
+.worker-distance-pill.is-ok {
+  background: rgba(184, 187, 38, 0.18);
+  color: #b8bb26;
+}
+
+.worker-distance-pill.is-pending,
+.worker-distance-pill.is-neutral {
+  background: rgba(168, 153, 132, 0.16);
+  color: var(--text-secondary);
+}
+
+.worker-distance-pill.is-far {
+  background: rgba(251, 73, 52, 0.18);
+  color: #fb4934;
+}
+
+.worker-distance-pill.is-retry {
+  cursor: pointer;
+}
+
+.worker-distance-pill.is-retry:hover {
+  background: rgba(251, 73, 52, 0.28);
+}
+
 .worker-log-header-right {
   display: flex;
   align-items: center;
@@ -2007,4 +2041,71 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.chairperson-page {
+  overflow-y: auto;
+  padding: 24px;
+  justify-content: center;
+}
+
+.chairperson-shell {
+  width: 100%;
+  max-width: 980px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.chairperson-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.chairperson-header h1 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.wards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.ward-supervisor-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--panel-border);
+}
+
+.ward-supervisor-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13.5px;
+}
+
+.ward-blocks-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ward-block-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--panel-border);
+  font-size: 12.5px;
 }

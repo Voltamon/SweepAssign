@@ -17,6 +17,7 @@ export class SqliteUserRepository {
       username: row.username,
       displayName: row.display_name,
       role: row.role,
+      wardId: row.ward_id ?? null,
       workerId: row.worker_id,
       workerCode: row.worker_code,
       blockCode: row.block_code,
@@ -164,6 +165,36 @@ export class SqliteUserRepository {
     return this._connFactory.withConnection((conn) => {
       const row = conn.prepare(query).get(userId);
       return row ? SqliteUserRepository.rowToUser(row) : null;
+    });
+  }
+
+  listSupervisors() {
+    const query = `
+      SELECT u.id, u.username, u.display_name, u.ward_id, u.is_active,
+             u.contact_no, u.avatar_url, u.email, u.google_sub, u.created_at
+      FROM users u
+      WHERE u.role = 'supervisor'
+      ORDER BY u.ward_id, u.id
+    `;
+    return this._connFactory.withConnection((conn) =>
+      conn.prepare(query).all().map((r) => SqliteUserRepository.rowToUser({ ...r, role: "supervisor", worker_id: null }))
+    );
+  }
+
+  assignSupervisorToWard(wardId, supervisorUserId) {
+    return this._connFactory.withTransaction((conn) => {
+      conn
+        .prepare("UPDATE users SET ward_id = NULL WHERE role = 'supervisor' AND ward_id = ?")
+        .run(wardId);
+      if (supervisorUserId !== null && supervisorUserId !== undefined) {
+        const res = conn
+          .prepare("UPDATE users SET ward_id = ? WHERE id = ? AND role = 'supervisor'")
+          .run(wardId, supervisorUserId);
+        if (res.changes === 0) {
+          throw new NotFoundError("Supervisor account not found.");
+        }
+      }
+      return true;
     });
   }
 

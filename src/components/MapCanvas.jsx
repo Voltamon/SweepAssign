@@ -17,6 +17,7 @@ export function MapCanvas({
   restrictToWorker = false,
   visibleWorkerTags = null,
   routeData = null,
+  workerLocation = null,
   polygonPoints,
   isDrawingPolygon,
   polygonOverlayGeojson,
@@ -257,6 +258,11 @@ export function MapCanvas({
     if (!mapReady || !controllerRef.current) return;
     controllerRef.current.setRouteData(routeData);
   }, [mapReady, routeData]);
+
+  useEffect(() => {
+    if (!mapReady || !controllerRef.current) return;
+    controllerRef.current.setWorkerLocation(workerLocation);
+  }, [mapReady, workerLocation]);
 
   useEffect(() => {
     if (!mapReady || !controllerRef.current) return;

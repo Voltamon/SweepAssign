@@ -104,3 +104,58 @@ export function findBuildingsInRing(centroids, ring) {
   }
   return inside;
 }
+
+function pointToRingDistanceMeters(lon, lat, ring, mPerDegLon, mPerDegLat) {
+  if (!ring || ring.length < 2) return Infinity;
+  const px = lon * mPerDegLon;
+  const py = lat * mPerDegLat;
+  let minDist = Infinity;
+
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const ax = a[0] * mPerDegLon;
+    const ay = a[1] * mPerDegLat;
+    const bx = b[0] * mPerDegLon;
+    const by = b[1] * mPerDegLat;
+    const abx = bx - ax;
+    const aby = by - ay;
+    const apx = px - ax;
+    const apy = py - ay;
+    const denom = abx * abx + aby * aby;
+    const t =
+      denom > 1e-12 ? Math.max(0, Math.min(1, (apx * abx + apy * aby) / denom)) : 0;
+    const dist = Math.hypot(px - (ax + t * abx), py - (ay + t * aby));
+    if (dist < minDist) minDist = dist;
+  }
+  return minDist;
+}
+
+export function distanceToBuildingMeters(lon, lat, geometry) {
+  if (!Number.isFinite(lon) || !Number.isFinite(lat) || !geometry?.coordinates) {
+    return null;
+  }
+  const polygons =
+    geometry.type === "Polygon"
+      ? [geometry.coordinates]
+      : geometry.type === "MultiPolygon"
+        ? geometry.coordinates
+        : null;
+  if (!polygons?.length) return null;
+
+  const mPerDegLat = 111132.92;
+  const mPerDegLon = 111412.84 * Math.cos((lat * Math.PI) / 180);
+  let minDist = Infinity;
+
+  for (const poly of polygons) {
+    const outerRing = poly?.[0];
+    if (!outerRing?.length) continue;
+    if (isPointInRing(lon, lat, outerRing)) {
+      return 0;
+    }
+    const dist = pointToRingDistanceMeters(lon, lat, outerRing, mPerDegLon, mPerDegLat);
+    if (dist < minDist) minDist = dist;
+  }
+
+  return Number.isFinite(minDist) ? minDist : null;
+}

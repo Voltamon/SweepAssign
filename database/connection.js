@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT NOT NULL UNIQUE,
   display_name TEXT NOT NULL,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('supervisor', 'worker')),
+  role TEXT NOT NULL CHECK (role IN ('chairperson', 'supervisor', 'worker')),
+  ward_id TEXT,
   worker_id INTEGER UNIQUE REFERENCES workers(id) ON DELETE CASCADE,
   is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   contact_no TEXT NOT NULL DEFAULT '',
@@ -27,13 +28,14 @@ CREATE TABLE IF NOT EXISTS users (
   google_sub TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   CHECK (
+    (role = 'chairperson' AND worker_id IS NULL) OR
     (role = 'supervisor' AND worker_id IS NULL) OR
     (role = 'worker' AND worker_id IS NOT NULL)
   )
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS ux_single_supervisor
-  ON users(role) WHERE role = 'supervisor';
+CREATE UNIQUE INDEX IF NOT EXISTS ux_single_chairperson
+  ON users(role) WHERE role = 'chairperson';
 
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
@@ -84,6 +86,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_users_email
   ON users(LOWER(email)) WHERE email IS NOT NULL AND email != '';
 CREATE UNIQUE INDEX IF NOT EXISTS ux_users_google_sub
   ON users(google_sub) WHERE google_sub IS NOT NULL AND google_sub != '';
+CREATE UNIQUE INDEX IF NOT EXISTS ux_single_supervisor_per_ward
+  ON users(ward_id) WHERE role = 'supervisor' AND ward_id IS NOT NULL;
 `;
 
 export const RESET_SQL = `
@@ -164,6 +168,9 @@ export class SQLiteConnectionFactory {
       }
       if (!userCols.has("google_sub")) {
         conn.exec("ALTER TABLE users ADD COLUMN google_sub TEXT;");
+      }
+      if (!userCols.has("ward_id")) {
+        conn.exec("ALTER TABLE users ADD COLUMN ward_id TEXT;");
       }
       conn.exec(USER_OAUTH_INDEX_SQL);
     });

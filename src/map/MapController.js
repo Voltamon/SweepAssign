@@ -8,6 +8,7 @@ import {
     createOutlineOpacityExpression,
     createRouteLayerSpecs,
     createTagLayerSpecs,
+    createWorkerLocationLayerSpecs,
 } from "./layerDefinitions.js";
 
 const EMPTY_COLLECTION = { type: "FeatureCollection", features: [] };
@@ -59,6 +60,7 @@ export class MapController {
         this.#ensureGeoJsonSource(SOURCE_IDS.routeRoad, EMPTY_COLLECTION);
         this.#ensureGeoJsonSource(SOURCE_IDS.routeSpurs, EMPTY_COLLECTION);
         this.#ensureGeoJsonSource(SOURCE_IDS.routeStops, EMPTY_COLLECTION);
+        this.#ensureGeoJsonSource(SOURCE_IDS.workerLocation, EMPTY_COLLECTION);
 
         for (const spec of createBuildingLayerSpecs(
             colorMode,
@@ -74,6 +76,9 @@ export class MapController {
             this.#upsertLayer(spec);
         }
         for (const spec of createFenceLayerSpecs()) {
+            this.#upsertLayer(spec);
+        }
+        for (const spec of createWorkerLocationLayerSpecs()) {
             this.#upsertLayer(spec);
         }
 
@@ -172,6 +177,28 @@ export class MapController {
         if (roadSrc) roadSrc.setData(route?.roadGeojson || EMPTY_COLLECTION);
         if (spursSrc) spursSrc.setData(route?.spursGeojson || EMPTY_COLLECTION);
         if (stopsSrc) stopsSrc.setData(route?.stopsGeojson || EMPTY_COLLECTION);
+    }
+
+    setWorkerLocation(position) {
+        const src = this.map.getSource(SOURCE_IDS.workerLocation);
+        if (!src) return;
+        if (!position || !Number.isFinite(position.lon) || !Number.isFinite(position.lat)) {
+            src.setData(EMPTY_COLLECTION);
+            return;
+        }
+        src.setData({
+            type: "FeatureCollection",
+            features: [
+                {
+                    type: "Feature",
+                    properties: {},
+                    geometry: {
+                        type: "Point",
+                        coordinates: [position.lon, position.lat],
+                    },
+                },
+            ],
+        });
     }
 
     setBlocksVisibility(visible) {

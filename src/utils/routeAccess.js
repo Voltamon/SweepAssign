@@ -15,6 +15,7 @@ export const BLOCK_WORKER_COUNTS = Object.freeze({
     WK: 3,
     NP: 3,
     FR: 3,
+    SV: 4,
 });
 
 export const VALID_WORKER_CODES = new Set(
@@ -43,12 +44,31 @@ export function parseAppRoute(pathname) {
     if (normalized === "/") {
         return { kind: "root", pathname: "/", workerCode: null };
     }
+    if (normalized === "/chairperson") {
+        return {
+            kind: "chairperson",
+            pathname: "/chairperson",
+            workerCode: null,
+        };
+    }
     if (normalized === "/supervisor") {
         return {
             kind: "supervisor",
             pathname: "/supervisor",
             workerCode: null,
+            wardNumber: null,
         };
+    }
+    if (normalized.startsWith("/supervisor/")) {
+        const rest = normalized.slice("/supervisor/".length);
+        if (/^[1-5]$/.test(rest)) {
+            return {
+                kind: "supervisor",
+                pathname: `/supervisor/${rest}`,
+                workerCode: null,
+                wardNumber: Number(rest),
+            };
+        }
     }
     if (normalized === "/worker") {
         return { kind: "worker-index", pathname: "/worker", workerCode: null };
@@ -68,7 +88,11 @@ export function parseAppRoute(pathname) {
 
 export function getDefaultRouteForUser(user) {
     if (!user) return "/";
-    if (user.role === "supervisor") return "/supervisor";
+    if (user.role === "chairperson") return "/chairperson";
+    if (user.role === "supervisor") {
+        const m = String(user.ward_id || "").match(/^ward-([1-5])$/);
+        return m ? `/supervisor/${m[1]}` : "/supervisor";
+    }
     const username = String(user.username || "")
         .trim()
         .toLowerCase();
@@ -80,8 +104,15 @@ export function getDefaultRouteForUser(user) {
 
 export function canUserAccessRoute(user, route) {
     if (!user || !route) return false;
+    if (route.kind === "chairperson") {
+        return user.role === "chairperson";
+    }
     if (route.kind === "supervisor") {
-        return user.role === "supervisor";
+        if (user.role !== "supervisor") return false;
+        if (route.wardNumber != null) {
+            return user.ward_id === `ward-${route.wardNumber}`;
+        }
+        return true;
     }
     const username = String(user.username || "")
         .trim()

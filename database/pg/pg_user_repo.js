@@ -18,6 +18,7 @@ export class PgUserRepository {
       username: row.username,
       displayName: row.display_name,
       role: row.role,
+      wardId: row.ward_id ?? null,
       workerId: row.worker_id !== null && row.worker_id !== undefined ? Number(row.worker_id) : null,
       workerCode: row.worker_code ?? null,
       blockCode: row.block_code ?? null,
@@ -170,6 +171,39 @@ export class PgUserRepository {
     return this._connFactory.withConnection(async (client) => {
       const { rows } = await client.query(query, [userId]);
       return rows[0] ? PgUserRepository.rowToUser(rows[0]) : null;
+    });
+  }
+
+  async listSupervisors() {
+    const query = `
+      SELECT u.id, u.username, u.display_name, u.ward_id, u.is_active,
+             u.contact_no, u.avatar_url, u.email, u.google_sub, u.created_at
+      FROM users u
+      WHERE u.role = 'supervisor'
+      ORDER BY u.ward_id, u.id
+    `;
+    return this._connFactory.withConnection(async (client) => {
+      const { rows } = await client.query(query);
+      return rows.map((r) => PgUserRepository.rowToUser({ ...r, role: "supervisor", worker_id: null }));
+    });
+  }
+
+  async assignSupervisorToWard(wardId, supervisorUserId) {
+    return this._connFactory.withTransaction(async (client) => {
+      await client.query(
+        "UPDATE users SET ward_id = NULL WHERE role = 'supervisor' AND ward_id = $1",
+        [wardId]
+      );
+      if (supervisorUserId !== null && supervisorUserId !== undefined) {
+        const res = await client.query(
+          "UPDATE users SET ward_id = $1 WHERE id = $2 AND role = 'supervisor'",
+          [wardId, supervisorUserId]
+        );
+        if (res.rowCount === 0) {
+          throw new NotFoundError("Supervisor account not found.");
+        }
+      }
+      return true;
     });
   }
 

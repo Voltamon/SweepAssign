@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT NOT NULL UNIQUE,
   display_name TEXT NOT NULL,
   password_hash TEXT NOT NULL DEFAULT '',
-  role TEXT NOT NULL CHECK (role IN ('supervisor', 'worker')),
+  role TEXT NOT NULL CHECK (role IN ('chairperson', 'supervisor', 'worker')),
+  ward_id TEXT,
   worker_id INTEGER UNIQUE REFERENCES workers(id) ON DELETE CASCADE,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   contact_no TEXT NOT NULL DEFAULT '',
@@ -22,13 +23,19 @@ CREATE TABLE IF NOT EXISTS users (
   google_sub TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CHECK (
+    (role = 'chairperson' AND worker_id IS NULL) OR
     (role = 'supervisor' AND worker_id IS NULL) OR
     (role = 'worker' AND worker_id IS NOT NULL)
   )
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS ux_single_supervisor
-  ON users(role) WHERE role = 'supervisor';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS ward_id TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_single_chairperson
+  ON users(role) WHERE role = 'chairperson';
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_single_supervisor_per_ward
+  ON users(ward_id) WHERE role = 'supervisor' AND ward_id IS NOT NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_users_email
   ON users(LOWER(email)) WHERE email IS NOT NULL AND email != '';

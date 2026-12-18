@@ -56,6 +56,7 @@ export function Sidebar({
       <BlocksGrid
         blocks={blocks}
         activeBlock={activeBlock}
+        lockedWardId={user?.role === "supervisor" ? user?.ward_id || null : null}
         onSelectBlock={onSelectBlock}
       />
 

@@ -383,3 +383,32 @@ export function createFenceLayerSpecs() {
     },
   ];
 }
+
+export function createWorkerLocationLayerSpecs() {
+  return [
+    {
+      id: LAYER_IDS.workerLocationHalo,
+      type: "circle",
+      source: SOURCE_IDS.workerLocation,
+      paint: {
+        "circle-radius": 15,
+        "circle-color": "#38bdf8",
+        "circle-opacity": 0.24,
+        "circle-stroke-color": "#38bdf8",
+        "circle-stroke-opacity": 0.55,
+        "circle-stroke-width": 1.2,
+      },
+    },
+    {
+      id: LAYER_IDS.workerLocationDot,
+      type: "circle",
+      source: SOURCE_IDS.workerLocation,
+      paint: {
+        "circle-radius": 6.5,
+        "circle-color": "#38bdf8",
+        "circle-stroke-color": "#fbf1c7",
+        "circle-stroke-width": 2.2,
+      },
+    },
+  ];
+}

@@ -133,7 +133,7 @@ describe("ApiIntegrationTests", () => {
 
     const [wStatus, wData] = await sup("GET", "/api/workers");
     assert.equal(wStatus, 200);
-    assert.equal(wData.workers.length, 64);
+    assert.equal(wData.workers.length, 68);
     const caW1 = wData.workers.find((w) => w.code === "CA-W1");
 
     const [renameStatus, renamed] = await sup("PATCH", `/api/workers/${caW1.id}`, {

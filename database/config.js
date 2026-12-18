@@ -10,12 +10,15 @@ export const BLOCKS_DIR = path.join(ROOT_DIR, "data", "blocks");
 
 export const VALID_STATUSES = Object.freeze(["assigned", "in_progress", "completed"]);
 export const VALID_WASTE_TYPES = Object.freeze(["none", "dry", "wet", "both"]);
-export const VALID_ROLES = Object.freeze(["supervisor", "worker"]);
+export const VALID_ROLES = Object.freeze(["chairperson", "supervisor", "worker"]);
 export const MAX_BUILDINGS_PER_WORKER = 100;
 
 export const SESSION_TTL_HOURS = 168;
 export const SESSION_COOKIE_NAME = "bound_session";
 
+export const DEFAULT_CHAIRPERSON_USERNAME = "chairperson";
+export const DEFAULT_CHAIRPERSON_NAME = "Chairperson";
+export const DEFAULT_CHAIRPERSON_PASSWORD = "chairperson123";
 export const DEFAULT_SUPERVISOR_USERNAME = "supervisor";
 export const DEFAULT_SUPERVISOR_NAME = "Supervisor";
 export const DEFAULT_SUPERVISOR_PASSWORD = "supervisor123";
@@ -38,6 +41,7 @@ export const BLOCK_WORKER_COUNTS = Object.freeze({
   WK: 3,
   NP: 3,
   FR: 3,
+  SV: 4,
 });
 
 export const BLOCK_COLORS = Object.freeze({
@@ -57,7 +61,24 @@ export const BLOCK_COLORS = Object.freeze({
   TP: "#818cf8",
   VL: "#4ade80",
   WK: "#22d3ee",
+  SV: "#fb923c",
 });
+
+export const BOROUGHS = Object.freeze([
+  {
+    id: "borough-1",
+    label: "Borough 1",
+    wards: ["ward-1", "ward-2", "ward-3", "ward-4", "ward-5"],
+  },
+]);
+
+export const WARDS = Object.freeze([
+  { id: "ward-1", label: "Ward 1", blocks: ["CA", "BK", "GM", "FR"] },
+  { id: "ward-2", label: "Ward 2", blocks: ["DN", "HP", "RT"] },
+  { id: "ward-3", label: "Ward 3", blocks: ["LM", "WK", "SM"] },
+  { id: "ward-4", label: "Ward 4", blocks: ["JL", "KR", "NP", "PR"] },
+  { id: "ward-5", label: "Ward 5", blocks: ["TP", "VL", "SV"] },
+]);
 
 export const WORKER_COLORS = Object.freeze([
   "#06b6d4",
@@ -85,6 +106,7 @@ export const BLOCK_EXCLUDED_WORKER_COLORS = Object.freeze({
   DN: new Set(["#f43f5e", "#ec4899"]),
   KR: new Set(["#f43f5e", "#ec4899"]),
   SM: new Set(["#f43f5e", "#ec4899"]),
+  SV: new Set(["#eab308"]),
 });
 
 export function pickWorkerColor(blockCode, indexInBlock) {

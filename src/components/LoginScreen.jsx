@@ -36,7 +36,9 @@ export function LoginScreen({
       ? route.workerCode
       : route?.kind === "supervisor"
         ? "supervisor"
-        : null;
+        : route?.kind === "chairperson"
+          ? "chairperson"
+          : null;
 
   const [username, setUsername] = useState(lockedUsername || "");
   const [password, setPassword] = useState("");
@@ -80,6 +82,10 @@ export function LoginScreen({
       setError(`This route only allows worker "${route.workerCode}".`);
       return;
     }
+    if (route?.kind === "chairperson" && trimmed !== "chairperson") {
+      setError("This route only allows chairperson access.");
+      return;
+    }
     if (route?.kind === "supervisor" && trimmed !== "supervisor") {
       setError("This route only allows supervisor access.");
       return;
@@ -103,7 +109,11 @@ export function LoginScreen({
   let subtitle = "Sign in with your supervisor or worker account";
   let scopeBadge = null;
 
-  if (route?.kind === "supervisor") {
+  if (route?.kind === "chairperson") {
+    heading = "Chairperson Portal";
+    subtitle = "Protected borough route — chairperson account required";
+    scopeBadge = "/chairperson";
+  } else if (route?.kind === "supervisor") {
     heading = "Supervisor Portal";
     subtitle = "Protected supervisor route — supervisor account required";
     scopeBadge = "/supervisor";

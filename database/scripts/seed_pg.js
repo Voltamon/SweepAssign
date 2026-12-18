@@ -1,11 +1,15 @@
 import { pathToFileURL } from "node:url";
 import {
   BLOCK_WORKER_COUNTS,
+  DEFAULT_CHAIRPERSON_NAME,
+  DEFAULT_CHAIRPERSON_PASSWORD,
+  DEFAULT_CHAIRPERSON_USERNAME,
   DEFAULT_SUPERVISOR_NAME,
   DEFAULT_SUPERVISOR_PASSWORD,
   DEFAULT_SUPERVISOR_USERNAME,
   DEFAULT_WORKER_PASSWORD,
   MAX_BUILDINGS_PER_WORKER,
+  WARDS,
   pickWorkerColor,
 } from "../config.js";
 import { PgConnectionFactory } from "../pg/connection.js";
@@ -31,15 +35,29 @@ export async function seedPostgresIfEmpty(
       return 0;
     }
 
-    const supHash = hasher.hashPassword(DEFAULT_SUPERVISOR_PASSWORD);
-    const cleanSupEmail = supervisorEmail ? supervisorEmail.trim().toLowerCase() : null;
+    const chairHash = hasher.hashPassword(DEFAULT_CHAIRPERSON_PASSWORD);
     await client.query(
       `
-      INSERT INTO users (username, display_name, password_hash, role, worker_id, is_active, email)
-      VALUES ($1, $2, $3, 'supervisor', NULL, TRUE, $4)
+      INSERT INTO users (username, display_name, password_hash, role, ward_id, worker_id, is_active)
+      VALUES ($1, $2, $3, 'chairperson', NULL, NULL, TRUE)
       `,
-      [DEFAULT_SUPERVISOR_USERNAME, DEFAULT_SUPERVISOR_NAME, supHash, cleanSupEmail]
+      [DEFAULT_CHAIRPERSON_USERNAME, DEFAULT_CHAIRPERSON_NAME, chairHash]
     );
+
+    const supHash = hasher.hashPassword(DEFAULT_SUPERVISOR_PASSWORD);
+    const cleanSupEmail = supervisorEmail ? supervisorEmail.trim().toLowerCase() : null;
+    for (let idx = 0; idx < WARDS.length; idx++) {
+      const ward = WARDS[idx];
+      const uname = idx === 0 ? DEFAULT_SUPERVISOR_USERNAME : `${DEFAULT_SUPERVISOR_USERNAME}${idx + 1}`;
+      const dname = idx === 0 ? DEFAULT_SUPERVISOR_NAME : `${DEFAULT_SUPERVISOR_NAME} (${ward.label})`;
+      await client.query(
+        `
+        INSERT INTO users (username, display_name, password_hash, role, ward_id, worker_id, is_active, email)
+        VALUES ($1, $2, $3, 'supervisor', $4, NULL, TRUE, $5)
+        `,
+        [uname, dname, supHash, ward.id, idx === 0 ? cleanSupEmail : null]
+      );
+    }
 
     let seededWorkers = 0;
     const workerHash = hasher.hashPassword(DEFAULT_WORKER_PASSWORD);

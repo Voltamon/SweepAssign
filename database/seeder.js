@@ -2,11 +2,15 @@ import {
   BLOCK_COLORS,
   BLOCK_EXCLUDED_WORKER_COLORS,
   BLOCK_WORKER_COUNTS,
+  DEFAULT_CHAIRPERSON_NAME,
+  DEFAULT_CHAIRPERSON_PASSWORD,
+  DEFAULT_CHAIRPERSON_USERNAME,
   DEFAULT_SUPERVISOR_NAME,
   DEFAULT_SUPERVISOR_PASSWORD,
   DEFAULT_SUPERVISOR_USERNAME,
   DEFAULT_WORKER_PASSWORD,
   MAX_BUILDINGS_PER_WORKER,
+  WARDS,
   WORKER_COLORS,
   pickWorkerColor,
 } from "./config.js";
@@ -35,15 +39,28 @@ export class WorkerSeeder {
         return 0;
       }
 
-      const supervisorHash = this._hasher.hashPassword(DEFAULT_SUPERVISOR_PASSWORD);
+      const chairHash = this._hasher.hashPassword(DEFAULT_CHAIRPERSON_PASSWORD);
       conn
         .prepare(
           `
-          INSERT INTO users (username, display_name, password_hash, role, worker_id, is_active)
-          VALUES (?, ?, ?, 'supervisor', NULL, 1)
+          INSERT INTO users (username, display_name, password_hash, role, ward_id, worker_id, is_active)
+          VALUES (?, ?, ?, 'chairperson', NULL, NULL, 1)
           `
         )
-        .run(DEFAULT_SUPERVISOR_USERNAME, DEFAULT_SUPERVISOR_NAME, supervisorHash);
+        .run(DEFAULT_CHAIRPERSON_USERNAME, DEFAULT_CHAIRPERSON_NAME, chairHash);
+
+      const supervisorHash = this._hasher.hashPassword(DEFAULT_SUPERVISOR_PASSWORD);
+      const insertSup = conn.prepare(
+        `
+        INSERT INTO users (username, display_name, password_hash, role, ward_id, worker_id, is_active)
+        VALUES (?, ?, ?, 'supervisor', ?, NULL, 1)
+        `
+      );
+      WARDS.forEach((ward, idx) => {
+        const uname = idx === 0 ? DEFAULT_SUPERVISOR_USERNAME : `${DEFAULT_SUPERVISOR_USERNAME}${idx + 1}`;
+        const dname = idx === 0 ? DEFAULT_SUPERVISOR_NAME : `${DEFAULT_SUPERVISOR_NAME} (${ward.label})`;
+        insertSup.run(uname, dname, supervisorHash, ward.id);
+      });
 
       const insertWorker = conn.prepare(
         `

@@ -1,4 +1,4 @@
-import { SESSION_COOKIE_NAME, SESSION_TTL_HOURS } from "../config.js";
+import { BOROUGHS, SESSION_COOKIE_NAME, SESSION_TTL_HOURS, WARDS } from "../config.js";
 import {
   DomainError,
   ForbiddenError,
@@ -23,6 +23,14 @@ function requireSupervisor(ctx) {
   const user = requireUser(ctx);
   if (user.role !== "supervisor") {
     throw new ForbiddenError("Supervisor privileges are required for this action.");
+  }
+  return user;
+}
+
+function requireChairperson(ctx) {
+  const user = requireUser(ctx);
+  if (user.role !== "chairperson") {
+    throw new ForbiddenError("Chairperson privileges are required for this action.");
   }
   return user;
 }
@@ -296,6 +304,26 @@ export function buildApiRouter({
     return [200, { user: updated }];
   };
 
+  const listWards = async (ctx) => {
+    requireChairperson(ctx);
+    const supervisors = await accountService.listSupervisors();
+    const supByWard = new Map(supervisors.map((s) => [s.ward_id, s]));
+    const wards = WARDS.map((w) => ({
+      ...w,
+      supervisor: supByWard.get(w.id) || null,
+    }));
+    return [200, { borough: BOROUGHS[0], wards, supervisors }];
+  };
+
+  const assignWardSupervisor = async (ctx) => {
+    requireChairperson(ctx);
+    const wardId = ctx.params.ward_id;
+    const body = await ctx.readJson();
+    const supervisorId = body.supervisor_id ?? body.supervisorId ?? null;
+    await accountService.assignSupervisorToWard(wardId, supervisorId);
+    return listWards(ctx);
+  };
+
   const listWorkerAccounts = async (ctx) => {
     requireSupervisor(ctx);
     const block = ctx.query.get("block");
@@ -506,6 +534,8 @@ export function buildApiRouter({
   router.add("GET", "/api/auth/google/callback", googleCallback);
   router.add("PATCH", "/api/auth/password", authChangePassword);
   router.add("PATCH", "/api/auth/profile", authUpdateProfile);
+  router.add("GET", "/api/wards", listWards);
+  router.add("PUT", "/api/wards/<ward_id>/supervisor", assignWardSupervisor);
   router.add("GET", "/api/accounts/workers", listWorkerAccounts);
   router.add("PATCH", "/api/accounts/workers/<user_id>", updateWorkerAccount);
   router.add("GET", "/api/workers", listWorkers);

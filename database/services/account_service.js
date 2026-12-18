@@ -1,3 +1,4 @@
+import { WARDS } from "../config.js";
 import { ValidationError } from "../models.js";
 import { PasswordHasher } from "../security.js";
 
@@ -6,6 +7,25 @@ export class AccountService {
     this._userRepo = userRepo;
     this._sessionRepo = sessionRepo;
     this._hasher = hasher;
+  }
+
+  async listSupervisors() {
+    return this._userRepo.listSupervisors();
+  }
+
+  async assignSupervisorToWard(wardId, supervisorUserId) {
+    const cleanedWard = String(wardId || "").trim();
+    if (!WARDS.some((w) => w.id === cleanedWard)) {
+      throw new ValidationError(`Unknown ward: ${cleanedWard}`);
+    }
+    let parsedSupId = null;
+    if (supervisorUserId !== null && supervisorUserId !== undefined && supervisorUserId !== "") {
+      parsedSupId = Number(supervisorUserId);
+      if (!Number.isInteger(parsedSupId) || parsedSupId <= 0) {
+        throw new ValidationError("Invalid supervisor ID.");
+      }
+    }
+    return this._userRepo.assignSupervisorToWard(cleanedWard, parsedSupId);
   }
 
   async listWorkerAccounts(blockCode = null) {

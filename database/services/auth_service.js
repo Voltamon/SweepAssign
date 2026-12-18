@@ -37,6 +37,7 @@ export class AuthService {
       username: row.username,
       displayName: row.display_name,
       role: row.role,
+      wardId: row.ward_id ?? null,
       workerId: row.worker_id,
       workerCode: row.worker_code ?? null,
       blockCode: row.block_code ?? null,

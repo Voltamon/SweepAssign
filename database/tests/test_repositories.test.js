@@ -57,8 +57,8 @@ describe("SqliteRepositoryTests", () => {
     const sup = userRepo.getAuthRowByUsername("supervisor");
     assert.ok(sup);
     assert.equal(sup.role, "supervisor");
-    assert.equal(workers.length, 64);
-    assert.equal(accounts.length, 64);
+    assert.equal(workers.length, 68);
+    assert.equal(accounts.length, 68);
     assert.equal(seeder.seedIfEmpty(), 0);
 
     const validColors = new Set(WORKER_COLORS.map((c) => c.toLowerCase()));
@@ -76,7 +76,7 @@ describe("SqliteRepositoryTests", () => {
         BLOCK_COLORS[w.block_code].toLowerCase()
       );
     }
-    assert.equal(byBlock.size, 16);
+    assert.equal(byBlock.size, 17);
     for (const cols of byBlock.values()) {
       assert.ok(cols.length >= 3 && cols.length <= 5);
       assert.equal(cols.length, new Set(cols).size);

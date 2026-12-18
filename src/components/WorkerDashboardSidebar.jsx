@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STATUS_LABELS } from "../config/mapConfig.js";
 import { sortAssignmentsByRouteOrder } from "../services/assignmentService.js";
+import { distanceToBuildingMeters } from "../utils/geometry.js";
 import { AccountBar } from "./AccountBar.jsx";
 import { AssignedBuildingRow } from "./AssignedBuildingRow.jsx";
 import { WasteTypeSelector } from "./WasteTypeSelector.jsx";
 
 const MOBILE_PAGE_SIZE = 4;
+const MAX_DONE_DISTANCE_METERS = 45;
 
 export function WorkerDashboardSidebar({
   user,
   assignments,
   selectedTag,
+  selectedFeature = null,
+  workerLocation = null,
   saving = false,
   route,
   routeError,
@@ -31,6 +35,19 @@ export function WorkerDashboardSidebar({
   const selectedAssignment = useMemo(
     () => (selectedTag ? assignments.find((a) => a.tag === selectedTag) || null : null),
     [assignments, selectedTag]
+  );
+
+  const distanceMeters = useMemo(() => {
+    const pos = workerLocation?.position;
+    if (!selectedAssignment || !selectedFeature?.geometry || !pos) return null;
+    return distanceToBuildingMeters(pos.lon, pos.lat, selectedFeature.geometry);
+  }, [selectedAssignment, selectedFeature, workerLocation?.position]);
+
+  const isCompleted = selectedAssignment?.status === "completed";
+  const isWithinRange =
+    distanceMeters !== null && distanceMeters <= MAX_DONE_DISTANCE_METERS;
+  const canMarkDone = Boolean(
+    selectedAssignment && !saving && (isCompleted || isWithinRange)
   );
 
   useEffect(() => {
@@ -205,6 +222,14 @@ export function WorkerDashboardSidebar({
 
   const handleMarkDone = async () => {
     if (!selectedAssignment || !onSaveOwnProgress) return;
+    if (!isCompleted && !isWithinRange) {
+      setLogError(
+        distanceMeters !== null
+          ? `You are ${Math.round(distanceMeters)} m away. Move within ${MAX_DONE_DISTANCE_METERS} m to mark this house done.`
+          : workerLocation?.error || "Current location is required to mark this house done."
+      );
+      return;
+    }
     setLogError(null);
 
     const currentIdx = orderedAssignments.findIndex(
@@ -356,9 +381,39 @@ export function WorkerDashboardSidebar({
           </span>
           <div className="worker-log-header-right">
             {selectedAssignment && (
-              <span className={`status-pill status-${selectedAssignment.status}`}>
-                {STATUS_LABELS[selectedAssignment.status] || selectedAssignment.status}
-              </span>
+              <>
+                {distanceMeters !== null ? (
+                  <span
+                    className={`worker-distance-pill ${
+                      isCompleted ? "is-neutral" : isWithinRange ? "is-ok" : "is-far"
+                    }`}
+                    title={
+                      isCompleted || isWithinRange
+                        ? `Within ${MAX_DONE_DISTANCE_METERS} m range`
+                        : `Move within ${MAX_DONE_DISTANCE_METERS} m to mark done`
+                    }
+                  >
+                    {Math.round(distanceMeters)} m
+                  </span>
+                ) : !isCompleted ? (
+                  workerLocation?.status === "locating" ||
+                  workerLocation?.status === "idle" ? (
+                    <span className="worker-distance-pill is-pending">GPS…</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="worker-distance-pill is-far is-retry"
+                      title={workerLocation?.error || "Retry GPS"}
+                      onClick={workerLocation?.refresh}
+                    >
+                      No GPS ↻
+                    </button>
+                  )
+                ) : null}
+                <span className={`status-pill status-${selectedAssignment.status}`}>
+                  {STATUS_LABELS[selectedAssignment.status] || selectedAssignment.status}
+                </span>
+              </>
             )}
           </div>
         </div>
@@ -374,7 +429,7 @@ export function WorkerDashboardSidebar({
         <button
           type="button"
           className="primary-btn worker-done-btn"
-          disabled={!selectedAssignment || saving}
+          disabled={!canMarkDone}
           onClick={handleMarkDone}
         >
           {saving

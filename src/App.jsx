@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDeniedScreen } from "./components/AccessDeniedScreen.jsx";
+import { ChairpersonView } from "./components/ChairpersonView.jsx";
 import { ProfilePage } from "./components/ProfilePage.jsx";
 import { BuildingInspector } from "./components/BuildingInspector.jsx";
 import { LoadingBanner } from "./components/LoadingBanner.jsx";
@@ -13,6 +14,7 @@ import { useBuildingSelection } from "./hooks/useBuildingSelection.js";
 import { useMapData } from "./hooks/useMapData.js";
 import { useWorkerPwa } from "./hooks/usePwaInstall.js";
 import { useRoutePlanner } from "./hooks/useRoutePlanner.js";
+import { useWorkerLocation } from "./hooks/useWorkerLocation.js";
 import { WORKER_VIEW_ROUTE_COLOR } from "./config/mapConfig.js";
 import { sortAssignmentsByRouteOrder } from "./services/assignmentService.js";
 import { computeGeometryBBox, getOuterRingCentroid } from "./utils/geometry.js";
@@ -89,7 +91,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (parsedRoute.kind === "supervisor") {
+    if (parsedRoute.kind === "chairperson") {
+      document.title = "Chairperson — Borough Overview";
+    } else if (parsedRoute.kind === "supervisor") {
       document.title = "Supervisor — Field Assignments";
     } else if (parsedRoute.kind === "worker") {
       document.title = `Field Worker ${parsedRoute.workerCode.toUpperCase()}`;
@@ -146,10 +150,12 @@ export function App() {
     updateWorkerName,
   } = useAssignments(user);
 
+  const isChairperson = user?.role === "chairperson";
   const isWorker = user?.role === "worker";
   const isWorkerRoute =
     parsedRoute.kind === "worker" || parsedRoute.kind === "worker-index";
   const pwaInstall = useWorkerPwa(isWorker || isWorkerRoute);
+  const workerLocation = useWorkerLocation(Boolean(isWorker));
 
   const [colorMode, setColorMode] = useState("block");
   const [showBlocks, setShowBlocks] = useState(true);
@@ -492,6 +498,17 @@ export function App() {
     );
   }
 
+  if (isChairperson && activePage !== "profile") {
+    return (
+      <ChairpersonView
+        user={user}
+        blocks={blocks}
+        onOpenSettings={openProfilePage}
+        onLogout={logout}
+      />
+    );
+  }
+
   const appClassName = isWorker ? "is-worker-view" : undefined;
 
   return (
@@ -510,6 +527,8 @@ export function App() {
           user={user}
           assignments={assignments}
           selectedTag={selectedFeature?.properties?.tag ?? null}
+          selectedFeature={selectedFeature}
+          workerLocation={workerLocation}
           saving={saving}
           route={route}
           routeError={routeError}
@@ -576,6 +595,7 @@ export function App() {
           restrictToWorker={isWorker}
           visibleWorkerTags={visibleWorkerTags}
           routeData={isWorker || routeEnabled ? route : null}
+          workerLocation={isWorker ? workerLocation.position : null}
           polygonPoints={polygon.points}
           isDrawingPolygon={isDrawing}
           polygonOverlayGeojson={polygonOverlayGeojson}

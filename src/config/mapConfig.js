@@ -9,8 +9,8 @@ export const MAP_VIEW_DEFAULTS = {
   maxZoom: 20,
   workerMaxZoom: 19.4,
   maxBounds: [
-    [88.338, 22.496],
-    [88.375, 22.525],
+    [88.330, 22.490],
+    [88.460, 22.600],
   ],
 };
 
@@ -80,7 +80,28 @@ export const BLOCK_COLORS = {
   TP: "#818cf8",
   VL: "#4ade80",
   WK: "#22d3ee",
+  SV: "#fb923c",
 };
+
+export const BOROUGHS = [
+  {
+    id: "borough-1",
+    label: "Borough 1",
+    wards: ["ward-1", "ward-2", "ward-3", "ward-4", "ward-5"],
+  },
+];
+
+export const WARDS = [
+  { id: "ward-1", label: "Ward 1", blocks: ["CA", "BK", "GM", "FR"] },
+  { id: "ward-2", label: "Ward 2", blocks: ["DN", "HP", "RT"] },
+  { id: "ward-3", label: "Ward 3", blocks: ["LM", "WK", "SM"] },
+  { id: "ward-4", label: "Ward 4", blocks: ["JL", "KR", "NP", "PR"] },
+  { id: "ward-5", label: "Ward 5", blocks: ["TP", "VL", "SV"] },
+];
+
+export function getWardForBlock(blockCode) {
+  return WARDS.find((w) => w.blocks.includes(blockCode)) || WARDS[0];
+}
 
 export const SOURCE_IDS = {
   buildings: "osm-buildings",
@@ -90,6 +111,7 @@ export const SOURCE_IDS = {
   routeRoad: "worker-route-road",
   routeSpurs: "worker-route-spurs",
   routeStops: "worker-route-stops",
+  workerLocation: "worker-live-location",
 };
 
 export const LAYER_IDS = {
@@ -102,6 +124,8 @@ export const LAYER_IDS = {
   routeRoadLine: "route-road-line",
   routeStopsCircle: "route-stops-circle",
   routeStopsLabel: "route-stops-label",
+  workerLocationHalo: "worker-location-halo",
+  workerLocationDot: "worker-location-dot",
   fenceFill: "fence-fill",
   fenceLine: "fence-line",
   fencePreview: "fence-preview-line",
