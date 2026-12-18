@@ -498,11 +498,12 @@ export function App() {
     );
   }
 
-  if (isChairperson && activePage !== "profile") {
+  if (isChairperson && activePage === "ward-supervisors") {
     return (
       <ChairpersonView
         user={user}
         blocks={blocks}
+        onBack={closeProfilePage}
         onOpenSettings={openProfilePage}
         onLogout={logout}
       />
@@ -536,6 +537,7 @@ export function App() {
           onSaveOwnProgress={saveOwnProgress}
           onSelectHouseTag={handleSelectWorkerHouseTag}
           onOpenSettings={openProfilePage}
+          onOpenWardSupervisors={() => setActivePage("ward-supervisors")}
           onLogout={logout}
         />
       ) : (
@@ -577,6 +579,7 @@ export function App() {
           onToggleBlocks={handleToggleBlocks}
           onToggleLabels={setShowLabels}
           onOpenSettings={openProfilePage}
+          onOpenWardSupervisors={() => setActivePage("ward-supervisors")}
           onLogout={logout}
         />
       )}

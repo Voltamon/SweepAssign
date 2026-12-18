@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { BLOCK_COLORS } from "../config/mapConfig.js";
 import { apiRequest } from "../services/apiClient.js";
 import { AccountBar } from "./AccountBar.jsx";
+import GlideSelect from "./GlideSelect.jsx";
 
-export function ChairpersonView({ user, blocks = [], onOpenSettings, onLogout }) {
+export function ChairpersonView({ user, blocks = [], onBack, onOpenSettings, onLogout }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [savingWardId, setSavingWardId] = useState(null);
@@ -60,7 +61,14 @@ export function ChairpersonView({ user, blocks = [], onOpenSettings, onLogout })
       <div className="chairperson-shell">
         <header className="chairperson-header">
           <div>
-            <span className="route-access-badge">/chairperson</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              {onBack && (
+                <button type="button" className="btn btn-secondary" onClick={onBack}>
+                  ← Back to Map
+                </button>
+              )}
+              <span className="route-access-badge">/chairperson</span>
+            </div>
             <h1>{data?.borough?.label || "Borough 1"} — Ward Overview</h1>
             <p className="muted">Assigned ward supervisors and their blocks</p>
           </div>
@@ -96,20 +104,37 @@ export function ChairpersonView({ user, blocks = [], onOpenSettings, onLogout })
                   <div className="ward-supervisor-box">
                     <div className="section-row">
                       <span className="worker-meta-label">Supervisor</span>
-                      <select
-                        className="ward-supervisor-select"
-                        aria-label={`Assign supervisor for ${ward.label}`}
-                        value={sup?.id ?? ""}
-                        disabled={savingWardId === ward.id}
-                        onChange={(e) => handleAssignSupervisor(ward.id, e.target.value)}
-                      >
-                        <option value="">Unassigned</option>
-                        {(data.supervisors || []).map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.display_name} (@{s.username})
-                          </option>
-                        ))}
-                      </select>
+                      <div style={{ minWidth: 210 }}>
+                        <GlideSelect
+                          id={`ward-supervisor-${ward.id}`}
+                          options={[
+                            { value: "", label: "Unassigned" },
+                            ...(data.supervisors || []).map((s) => ({
+                              value: String(s.id),
+                              label: s.display_name,
+                              tag: `@${s.username}`,
+                            })),
+                          ]}
+                          value={sup?.id ? String(sup.id) : ""}
+                          placeholder="Unassigned"
+                          ariaLabel={`Assign supervisor for ${ward.label}`}
+                          showTags
+                          fullWidth
+                          accentColor="#8ec07c"
+                          surfaceColor="#3c3836"
+                          highlightColor="#504945"
+                          textColor="#ebdbb2"
+                          size="md"
+                          radius={6}
+                          menuWidth={240}
+                          placement="bottom"
+                          align="right"
+                          popDuration={180}
+                          glideDuration={220}
+                          disabled={savingWardId === ward.id}
+                          onChange={(val) => handleAssignSupervisor(ward.id, val)}
+                        />
+                      </div>
                     </div>
                     {sup ? (
                       <div className="ward-supervisor-info">

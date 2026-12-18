@@ -43,8 +43,10 @@ export function Sidebar({
   onToggleBlocks,
   onToggleLabels,
   onOpenSettings,
+  onOpenWardSupervisors,
   onLogout,
 }) {
+  const isChairperson = user?.role === "chairperson";
   return (
     <aside className="sidebar" aria-label="Map controls">
       <StatsGrid
@@ -74,19 +76,21 @@ export function Sidebar({
         onSelectHouseTag={onSelectHouseTag}
       />
 
-      <SelectionPanel
-        activeBlock={activeBlock}
-        selectedFeatures={selectedFeatures}
-        selectedFeature={selectedFeature}
-        workers={workers}
-        focusedWorkerId={focusedWorkerId}
-        assignmentsByTag={assignmentsByTag}
-        apiAvailable={apiAvailable}
-        saving={saving}
-        onClearSelection={onClearSelection}
-        onAssignSelected={onAssignSelected}
-        onUnassignSelected={onUnassignSelected}
-      />
+      {!isChairperson && (
+        <SelectionPanel
+          activeBlock={activeBlock}
+          selectedFeatures={selectedFeatures}
+          selectedFeature={selectedFeature}
+          workers={workers}
+          focusedWorkerId={focusedWorkerId}
+          assignmentsByTag={assignmentsByTag}
+          apiAvailable={apiAvailable}
+          saving={saving}
+          onClearSelection={onClearSelection}
+          onAssignSelected={onAssignSelected}
+          onUnassignSelected={onUnassignSelected}
+        />
+      )}
 
       <LayerControls
         colorMode={colorMode}
@@ -103,6 +107,19 @@ export function Sidebar({
         onToggleRoute={onToggleRoute}
         onToggleIncludeCompleted={onToggleIncludeCompleted}
       />
+
+      {isChairperson && onOpenWardSupervisors && (
+        <div className="section">
+          <button
+            type="button"
+            className="mini-btn"
+            style={{ width: "100%", padding: "7px 10px", textAlign: "center" }}
+            onClick={onOpenWardSupervisors}
+          >
+            Manage Supervisors
+          </button>
+        </div>
+      )}
 
       <AccountBar
         user={user}
